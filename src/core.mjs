@@ -2,75 +2,129 @@
 export const won = n => Number(n).toLocaleString('ko-KR');
 export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1); return w + (c >= 0xAC00 && c <= 0xD7A3 ? ((c - 0xAC00) % 28 ? a : b) : b); };
-export const LEGS = [['0.7', '나보다 잘 걸으심'], ['1', '보통이심'], ['1.5', '무릎이 안 좋으심']];
-export const PRAISE = '뭘 이런 데를 다 데려오고 그러냐';
+// 같이 가는 사람. legs: 걸음 부담 배수, hold: 참는 정도, q: 같은 자리에서 그 사람이 하는 말, real: 그 말의 속뜻.
+// 걸음과 참는 정도는 저희가 정한 값이고, 여행 날 벌점판을 채점하면 tune으로 고쳐진다.
+export const WHO = {
+  plain: { name: '솔직형 부모님', group: '부모님', legs: 1, hold: 1, line: '힘들면 힘들다고 바로 말씀하세요.', habit: '말이 나온 그 자리가 정말 힘든 자리예요. 예보한 자리보다 조금 앞에서만 쉬어도 조용해져요.', q: {}, real: {}, praise: '뭘 이런 데를 다 데려오고 그러냐', by: '엄마, 아빠', to: '큰애' },
+  fine: { name: '괜찮다형 부모님', group: '부모님', legs: 1, hold: 1.3, line: '힘들어도 괜찮다고 하세요.', habit: '참다가 말씀하셔서 첫마디가 늦게 나와요. 말이 나왔을 때는 이미 지치신 뒤니까 예보한 자리보다 일찍 쉬세요.', q: { far: '난 괜찮다, 신경 쓰지 마라', sit: '난 됐다, 너희나 얼른 보고 와라', cold: '이 정도는 하나도 안 춥다', hot: '더운 게 뭐 어떠냐, 괜찮다', wc: '화장실은 참을 만하다', only: '너희가 좋으면 됐다' }, real: { far: '아까부터 앉고 싶었다', sit: '계단은 못 올라가겠다', cold: '춥다', hot: '덥다', wc: '지금 가고 싶다', only: '난 별로다' }, praise: '난 너희 좋은 거 봤으니 됐다', by: '엄마, 아빠', to: '큰애' },
+  fast: { name: '직진형 부모님', group: '부모님', legs: .7, hold: 1, line: '앞장서서 걷고 쉬는 걸 싫어하세요.', habit: '걷는 건 문제없지만 두 번째로 쉬자고 하면 한 소리 하세요. 쉬는 곳은 한 군데만 정하세요.', q: { far: '왜 이렇게 굼뜨냐', sit: '난 먼저 올라가 있을게, 천천히 와라', cold: '추우니까 빨리 걸어라', hot: '더우니까 후딱 보고 가자', wc: '화장실은 집에서 갔다 왔어야지', only: '다 봤다, 가자' }, real: { far: '따라오는 사람이 지친 자리', sit: '여기서 일행이 갈라지는 자리' }, praise: '벌써 다 봤냐, 다음은 어디냐', by: '아빠', to: '큰애' },
+  knee: { name: '무릎 조심형 부모님', group: '부모님', legs: 1.5, hold: 1, line: '계단과 내리막을 먼저 걱정하세요.', habit: '올라갈 때보다 내려올 때가 문제예요. 내려오는 계단 앞에서는 손을 먼저 내미세요.', q: { far: '무릎이 아까부터 시큰거린다', sit: '계단이 또 있냐' }, real: {}, praise: '무릎은 아파도 오길 잘했다', by: '엄마, 아빠', to: '큰애' },
+  kid: { name: '다섯 살 아이', group: '다른 일행', legs: 1.6, hold: 1, line: '지치면 그 자리에 주저앉아요.', habit: '한 번 안으면 끝까지 안고 가야 해요. "안아 줘"가 예보된 자리 앞에서 간식을 꺼내세요.', q: { far: '얼마나 더 가야 돼?', sit: '안아 줘', cold: '손 시려', hot: '아이스크림 사 줘', wc: '나 쉬 마려워', only: '여기 재미없어', down: '무서워, 안아 줘' }, real: {}, praise: '내일 또 오면 안 돼?', by: '우리 집 막내', to: '엄마, 아빠' },
+  love: { name: '여자친구·남자친구', group: '다른 일행', legs: .9, hold: 1, line: '표정은 웃고 있지만 발은 아파요.', habit: '"거의 다 왔어"는 한 번만 쓸 수 있어요. 남은 거리를 정확히 말하고, 앉을 곳을 먼저 찾아 두세요.', q: { far: '거의 다 왔다며?', sit: '나 오늘 새 신발인데', cold: '우리 카페부터 가면 안 돼?', hot: '나 지금 땀난 거 보여?', wc: '화장실은 알아보고 온 거지?', only: '여기 누가 추천한 거야?' }, real: { far: '벌써 두 번 속았다', sit: '계단 있다고 왜 말 안 했어' }, praise: '여기 다음에 또 오자', by: '내 애인', to: '나' },
+  wheel: { name: '휠체어 타는 일행', group: '다른 일행', wheels: true, legs: 1, hold: 1, line: '여기서는 같이 가는 내가 금지어를 조심해요.', habit: '이 일행의 금지어는 옆에서 미는 사람이 하는 말이에요. 도와주겠다는 말보다 먼저 계단 없는 길을 알아 두세요.', q: { far: '금방이야, 내가 밀어 줄게', sit: '몇 칸 안 되니까 들어 줄게', cold: '조금만 참아', hot: '조금만 참아', wc: '화장실은 가서 찾아보자' }, real: {}, praise: '오늘 길 좋았다', by: '나', to: '같이 가는 사람' },
+};
+export const isWho = k => Object.hasOwn(WHO, k);
+export const say = (w, who = 'plain') => WHO[who]?.q[w] || WORDS[w].q;
+// 질문 세 개의 답은 차례로 plain, fine, fast, knee 가운데 하나를 가리킨다.
+export const QUIZ = [
+  ['한참 걷다가 "힘드세요?" 하고 물으면', [['fine', '하나도 안 힘들다고 하신다'], ['fast', '대답이 없다. 벌써 저 앞에 계신다'], ['plain', '그걸 이제 묻냐고 하신다'], ['knee', '앞에 계단이 있냐고 되물으신다']]],
+  ['식당에서 뭐 드실지 물으면', [['fast', '벌써 주문하고 수저까지 놓으셨다'], ['plain', '비싸다고 한마디 하고 고르신다'], ['knee', '의자에 앉는 집으로 가자고 하신다'], ['fine', '아무거나 괜찮다고 하신다']]],
+  ['다 같이 사진 찍자고 하면', [['plain', '이런 걸 뭐 하러 찍냐고 하신다'], ['knee', '앉아서 찍자고 하신다'], ['fine', '너희나 찍으라고 하신다'], ['fast', '빨리 찍고 가자고 하신다']]],
+];
+export const typeOf = a => { const n = {}; a.forEach(k => n[k] = (n[k] || 0) + 1); return a.reduce((b, k) => n[k] > n[b] ? k : b, a[0]); };
 export const WORDS = {
   far: { q: '아직 멀었냐', meme: true, why: '걷는 거리와 오르막이 쌓이면 나오는 말이에요. 쉬지 않고 걸은 부담이 평지 700m를 넘는 자리마다 한 번씩 예보해요.', tip: '이 말이 나올 자리 조금 앞에 쉴 곳을 정해 두세요.' },
-  sit: { q: '난 여기 앉아 있을게, 너희끼리 갔다 와', meme: false, why: '계단 앞이나, 쉬지 않고 아파트 8층 높이쯤 올라간 자리에서 나오는 말이에요.', tip: '계단 앞에서 먼저 앉았다 가자고 하세요.' },
-  cold: { q: '추운데 집에 있을걸', meme: false, why: '그 달 평균 기온이 5℃ 아래면 출발하자마자 나오는 말이에요.', tip: '핫팩을 부모님 주머니에 먼저 넣어 드리세요.' },
+  sit: { q: '난 여기 앉아 있을게, 너희끼리 갔다 와', meme: false, why: '계단 앞이나, 쉬지 않고 25m 높이를 올라간 자리에서 나오는 말이에요.', tip: '계단 앞에서 먼저 앉았다 가자고 하세요.' },
+  cold: { q: '추운데 집에 있을걸', meme: false, why: '그 달 평균 기온이 5℃ 아래면 출발하자마자 나오는 말이에요.', tip: '핫팩을 같이 가는 사람 주머니에 먼저 넣어 주세요.' },
   hot: { q: '더워 죽겠다', meme: false, why: '그 달 평균 기온이 25℃를 넘으면 출발하자마자 나오는 말이에요.', tip: '낮 12시부터 3시까지는 실내로 잡으세요.' },
   wc: { q: '화장실 어디냐', meme: false, why: '걷는 길 80m 안에 지도에 표시된 화장실이 없으면 나오는 말이에요.', tip: '출발하는 곳에서 미리 들렀다 가세요.' },
+  down: { q: '내려가는 게 더 무섭다', meme: false, only: 'knee', why: '무릎이 안 좋은 부모님이 30m 넘는 내리막 계단 앞에 섰을 때 나오는 말이에요.', tip: '한 칸 아래에 먼저 서서 손을 내미세요.' },
+  again: { q: '뭘 또 쉬냐', meme: false, only: 'fast', why: '직진형 부모님에게 쉬자는 말을 두 번 하면 나오는 말이에요.', tip: '쉬는 곳은 한 군데만 정하고, 두 번째는 사진 찍자고 하세요.' },
   only: { q: '겨우 이거 보러 왔냐', meme: true, why: 'AI 6곳 가운데 2곳 이하만 추천한 곳에 도착했을 때 나오는 말이에요.', tip: '가기 전날 사진 한 장과 얽힌 이야기를 보내 두세요.' },
 };
-const N = 200;
+const N = 300;
 export const heightAt = (p, u) => { const a = p.profile, t = Math.min(1, Math.max(0, u)) * (a.length - 1), i = Math.min(a.length - 2, Math.floor(t)); return a[i] + (a[i + 1] - a[i]) * (t - i); };
-// rests: 쉬는 자리(0~1). 쉬면 쌓인 부담의 70%와 오른 높이를 지운다.
-export function walk(p, { month, legs = 1, rests = [] }) {
-  const f = Number(legs), t = p.temp[month], out = [], R = [...rests].sort((a, b) => a - b), dm = p.meters / N;
+const climb = a => { let up = 0, ref = a[0]; for (const v of a.slice(1)) { if (v - ref > 2) { up += v - ref; ref = v; } else if (ref - v > 2) ref = v; } return Math.round(up); };
+// 편도 자료를 왕복으로 편다. 0은 출발, 0.5는 도착, 1은 돌아온 자리.
+export const round = p => { const back = [...p.profile].reverse(); return { ...p, oneway: p.meters, oneUp: p.up, meters: p.meters * 2, up: p.up + climb(back), steps: p.steps * 2, profile: [...p.profile, ...back.slice(1)], stairs: [...p.stairs.map(s => s.map(v => v / 2)), ...p.stairs.map(([a, b]) => [1 - b / 2, 1 - a / 2]).reverse()] }; };
+// rests: 쉬는 자리(0~1). 쉬면 쌓인 부담의 70%와 오른 높이를 지운다. 도착지에서는 구경하며 한 번 쉰다고 본다.
+export function walk(p, { month, who = 'plain', rests = [], tune = 1 }) {
+  const c = WHO[who], f = c.legs * tune, h = c.hold, t = p.temp[month], out = [], dm = p.meters / N;
   if (t < 5) out.push({ u: 0, w: 'cold' }); else if (t > 25) out.push({ u: 0, w: 'hot' });
-  let load = 0, up = 0, sat = false, ri = 0;
+  if (!p.toilets) out.push({ u: .25, w: 'wc' });
+  if (c.wheels) return wheels(p, out);
+  const R = [...rests.map(u => ({ u })), { u: .5, goal: true }].sort((a, b) => a.u - b.u);
+  let load = 0, up = 0, sat = false, ri = 0, sits = 0;
   for (let i = 0; i < N; i++) {
     const u = i / N;
-    while (ri < R.length && R[ri] <= u) { load *= .3; up = 0; sat = false; ri++; }
-    const run = p.stairs.find(s => s[0] >= u && s[0] < u + 1 / N && (s[1] - s[0]) * p.meters >= 30);
-    if (run && !sat && (load + (run[1] - run[0]) * p.meters * f) >= 420) { out.push({ u, w: 'sit' }); sat = true; }
+    while (ri < R.length && R[ri].u <= u) { load *= .3; up = 0; sat = false; if (!R[ri].goal && who === 'fast' && ++sits > 1) out.push({ u, w: 'again' }); ri++; }
+    const run = p.stairs.find(s => s[0] >= u && s[0] < u + 1 / N && (s[1] - s[0]) * p.meters >= 30), falls = run && heightAt(p, run[1]) < heightAt(p, run[0]) - 2;
+    if (falls && (who === 'knee' || who === 'kid')) out.push({ u, w: 'down' });
+    if (run && !falls && !sat && (load + (run[1] - run[0]) * p.meters * f) >= 420 * h) { out.push({ u, w: 'sit' }); sat = true; }
     const du = Math.max(0, heightAt(p, u + 1 / N) - heightAt(p, u));
     load += (dm + 8 * du) * f; up += du * f;
-    if (up >= 25 && !sat) { out.push({ u, w: 'sit' }); sat = true; }
-    if (load >= 700) { out.push({ u, w: 'far' }); load = 0; }
+    if (up >= 25 * h && !sat) { out.push({ u, w: 'sit' }); sat = true; }
+    if (load >= 700 * h) { out.push({ u, w: 'far' }); load = 0; }
   }
-  if (!p.toilets) out.push({ u: .5, w: 'wc' });
-  if (p.models <= 2) out.push({ u: 1, w: 'only' });
+  if (p.models <= 2) out.push({ u: .5, w: 'only' });
   return out.sort((a, b) => a.u - b.u);
 }
+// 휠체어: 지도에 표시된 계단마다, 그리고 1/12보다 가파른 오르막이 50m 넘게 이어지는 자리마다.
+function wheels(p, out) {
+  let last = -1;
+  for (const [a, b] of p.stairs) { if ((b - a) * p.meters >= 3 && a - last > .02) out.push({ u: a, w: 'sit' }); last = b; }
+  const a = p.profile, n = a.length - 1, d = p.meters / n; let from = -1;
+  for (let i = 0; i <= n; i++) {
+    if (i < n && (a[i + 1] - a[i]) / d > 1 / 12) { if (from < 0) from = i; continue; }
+    if (from >= 0 && (i - from) * d >= 50 && !p.stairs.some(s => s[0] < i / n && s[1] > from / n)) out.push({ u: from / n, w: 'far' });
+    from = -1;
+  }
+  return out.sort((x, y) => x.u - y.u);
+}
 // 걷다가 나오는 말이 가장 적어지는 쉴 곳. 같은 결과면 덜 쉬는 쪽을 고른다.
+const TIRED = ['far', 'sit', 'again'];
 export function suggest(p, o, max = 3) {
-  const cost = r => walk(p, { ...o, rests: r }).filter(e => e.w === 'far' || e.w === 'sit').length;
+  if (WHO[o.who || 'plain'].wheels) return [];
+  const cost = r => walk(p, { ...o, rests: r }).filter(e => TIRED.includes(e.w)).length;
   let best = { r: [], n: cost([]) };
-  const go = (r, from, k) => { if (!k) { const n = cost(r); if (n < best.n) best = { r, n }; return; } for (let i = from; i < 20; i++) go([...r, i / 20], i + 2, k - 1); };
-  for (let k = 1; k <= max && best.n; k++) go([], 1, k);
+  const go = (r, from, k) => { if (!k) { const n = cost(r); if (n < best.n) best = { r, n }; return; } for (let i = from; i < 24; i++) if (i !== 12) go([...r, i / 24], i + 2, k - 1); };
+  for (let k = 1; k <= max && best.n; k++) go([], 2, k);
   return best.r;
 }
-export const minutes = (p, legs) => Math.round((p.meters / 50 + p.up / 10) * (legs > 1 ? 1.3 : legs < 1 ? .8 : 1));
-export const place = (p, u) => u <= 0 ? '출발하자마자' : u >= .995 ? '도착해서' : `${won(Math.round(u * p.meters / 10) * 10)}m 지점`;
-export const stairAt = (p, u) => p.stairs.some(s => (s[1] - s[0]) * p.meters >= 30 && Math.abs(s[0] - u) < .012);
+export const minutes = (p, who) => { const l = WHO[who].legs; return Math.round((p.meters / 50 + p.up / 10) * (l > 1 ? 1.3 : l < 1 ? .8 : 1)); };
+export const leg = u => u < .47 ? 'go' : u <= .53 ? 'there' : 'back';
+export const LEG = { go: '가는 길', there: '도착해서', back: '돌아오는 길' };
+export const place = (p, u) => { const m = v => `${won(Math.round(v * p.meters / 10) * 10)}m 지점`; return u <= 0 ? '출발하자마자' : u >= .995 ? '다 돌아와서' : Math.abs(u - .5) < .012 ? '도착해서' : u < .5 ? `가는 길 ${m(u)}` : `돌아오는 길 ${m(u - .5)}`; };
+export const stairAt = (p, u) => p.stairs.some(s => (s[1] - s[0]) * p.meters >= 3 && Math.abs(s[0] - u) < .008);
 
-export function scene(p, { W = 390, H = 300, u = 0, rests = [], events = [], said = -1 } = {}) {
+export function scene(p, { W = 390, H = 300, u = 0, rests = [], events = [], said = -1, who = 'plain' } = {}) {
   const a = p.profile, lo = Math.min(...a), rg = Math.max(130, Math.max(...a) - lo), px = 22;
   const X = t => px + t * (W - 2 * px), Y = t => H - 62 - (heightAt(p, t) - lo) / rg * (H - 160), n1 = v => v.toFixed(1);
   const line = (s, e) => { let d = ''; for (let i = 0; i <= 60; i++) { const t = s + (e - s) * i / 60; d += (i ? 'L' : 'M') + n1(X(t)) + ' ' + n1(Y(t)); } return d; };
   const all = line(0, 1), step = p.stairs.filter(s => (s[1] - s[0]) * p.meters >= 30);
-  const man = (t, c, sit) => `<g transform="translate(${n1(X(t))} ${n1(Y(t))})">${sit ? '<path d="M-16 0V-12H16V0M-16-12H16" stroke="#fff" stroke-width="5" fill="none"/>' : '<path d="M-8 0L-4-22H5L10 0" fill="none" stroke="#2b1019" stroke-width="6" stroke-linecap="round"/>'}<g transform="translate(0 ${sit ? 8 : 0})"><path d="M-12-20Q-13-50 0-51Q13-50 13-20Z" fill="${c}"/><path d="M2-51Q13-49 13-20H5Z" fill="#000" opacity=".16"/><circle cy="-61" r="10" fill="#ffd9bd"/><path d="M-15-64H15L10-67Q6-76 0-76T-10-67Z" fill="#fff"/></g>${sit ? '' : '<path d="M10-42L21-27L23 0" fill="none" stroke="#2b1019" stroke-width="3" stroke-linecap="round"/>'}</g>`;
+  const at0 = t => `translate(${n1(X(t))} ${n1(Y(t))})`, kind = WHO[who];
+  const man = (t, c, sit, k = 1, hat = true) => `<g transform="${at0(t)} scale(${k})">${sit ? '<path d="M-16 0V-12H16V0M-16-12H16" stroke="#fff" stroke-width="5" fill="none"/>' : '<path d="M-8 0L-4-22H5L10 0" fill="none" stroke="#2b1019" stroke-width="6" stroke-linecap="round"/>'}<g transform="translate(0 ${sit ? 8 : 0})"><path d="M-12-20Q-13-50 0-51Q13-50 13-20Z" fill="${c}"/><path d="M2-51Q13-49 13-20H5Z" fill="#000" opacity=".16"/><circle cy="-61" r="10" fill="#ffd9bd"/><path d="${hat ? 'M-15-64H15L10-67Q6-76 0-76T-10-67Z' : 'M-11-59Q-13-73 0-73Q12-73 11-63Q3-64-1-69Q-5-62-11-59Z'}" fill="${hat ? '#fff' : '#2b1019'}"/></g>${sit || !hat ? '' : '<path d="M10-42L21-27L23 0" fill="none" stroke="#2b1019" stroke-width="3" stroke-linecap="round"/>'}</g>`;
+  const chair = t => `<g transform="${at0(t)}"><path d="M-10-17H9L15-3H22" fill="none" stroke="#2b1019" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M-12-17Q-13-47-1-48Q11-47 11-17Z" fill="#59c3e8"/><circle cx="0" cy="-58" r="10" fill="#ffd9bd"/><path d="M-11-56Q-13-70 0-70Q12-70 11-60Q3-61-1-66Q-5-59-11-56Z" fill="#2b1019"/><path d="M-22-37H-14V-13H11" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/><circle cx="-5" cy="-13" r="12" fill="none" stroke="#fff" stroke-width="4"/><circle cx="17" cy="-4" r="4" fill="#fff"/></g>`;
   const near = rests.some(r => Math.abs(r - u) < .012), gap = 40 / (W - 2 * px), m = Math.min(1, Math.max(gap, u));
   return `<path d="M0 ${H * .6}Q${W * .18} ${H * .3} ${W * .36} ${H * .5}T${W * .7} ${H * .38}T${W} ${H * .48}V${H}H0Z" fill="#d94a80"/>
 <path d="M0 ${n1(Y(0))}L${all.slice(1)}L${W} ${n1(Y(1))}V${H}H0Z" fill="#8e0f42"/><path d="${all}" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>
 ${step.map(s => `<path d="${line(s[0], s[1])}" fill="none" stroke="#ffd83d" stroke-width="9" stroke-dasharray="7 4"/>`).join('')}
 ${rests.map(r => `<g transform="translate(${n1(X(r))} ${n1(Y(r))})"><path d="M-13 14V4H13V14M-15 4H15" stroke="#59c3e8" stroke-width="4" fill="none"/><text y="30" text-anchor="middle" fill="#bfe9f8" font-size="13">쉼</text></g>`).join('')}
 ${events.map((e, i) => `<circle cx="${n1(X(e.u))}" cy="${n1(Y(e.u))}" r="${i <= said ? 7 : 9}" fill="${i <= said ? '#8e0f42' : '#ffd83d'}" stroke="#2b1019" stroke-width="2.5"/>`).join('')}
-${man(m - gap, '#ffd83d', near)}${man(m, '#59c3e8', near)}
-<g fill="#fff" font-size="15"><text x="16" y="${H - 14}">${esc(p.start)}</text><text x="${W - 16}" y="${H - 14}" text-anchor="end">${esc(p.goal)}</text></g>`;
+${man(m - gap, '#ffd83d', near && !kind.wheels, 1, kind.group === '부모님')}${kind.wheels ? chair(m) : man(m, '#59c3e8', near, who === 'kid' ? .66 : 1, kind.group === '부모님')}
+<g fill="#fff" font-size="15"><text x="16" y="${H - 14}">${esc(p.start)}</text><text x="${W / 2}" y="${H - 14}" text-anchor="middle">${esc(p.goal)}</text><text x="${W - 16}" y="${H - 14}" text-anchor="end">돌아옴</text></g>`;
 }
 export function plan(p, o) {
   const ev = walk(p, o), ids = [...new Set(ev.map(e => e.w))];
   return ids.length ? ids.map(w => ({ w, n: ev.filter(e => e.w === w).length, at: ev.filter(e => e.w === w).map(e => e.u) })) : [];
 }
-export function reason(p, w, us, month) {
-  const at = us.map(u => place(p, u)).join(', ');
-  if (w === 'far') return `${at}에서 예보돼요. ${p.start}에서 ${p.goal}까지 편도 ${won(p.meters)}m, 오르막은 모두 ${p.up}m예요.`;
-  if (w === 'sit') return `${at}에서 예보돼요. ${us.some(u => stairAt(p, u)) ? `여기서 계단이 시작돼요. 이 길에 지도에 표시된 계단은 ${won(p.steps)}m예요.` : `여기까지 쉬지 않고 올라온 자리예요. 오르막 합계는 아파트 ${Math.max(1, Math.round(p.up / 3))}층 높이예요.`}`;
+export function reason(p, w, us, month, who = 'plain') {
+  const at = us.map(u => place(p, u)).join(', '), wheels = WHO[who].wheels;
+  if (w === 'far') return wheels ? `${at}부터 12m에 1m 넘게 높아지는 길이 50m 이상 이어져요. 높이 자료로 계산한 어림값이에요.` : `${at}에서 예보돼요. ${p.start}에서 ${p.goal}까지 다녀오면 ${won(p.meters)}m, 오르막은 모두 ${p.up}m예요.`;
+  if (w === 'sit') return wheels ? `${at}에 계단이 표시돼 있어요. 계단 없는 길이 따로 있는지는 이 자료로 알 수 없어요.` : `${at}에서 예보돼요. ${us.some(u => stairAt(p, u)) ? `여기서 계단이 시작돼요. 다녀오는 길에 지도에 표시된 계단은 ${won(p.steps)}m예요.` : `여기까지 쉬지 않고 올라온 자리예요. 다녀오는 길의 오르막은 모두 ${p.up}m예요.`}`;
+  if (w === 'down') return `${at}에서 예보돼요. 여기서 내려가는 계단이 시작돼요.`;
+  if (w === 'again') return `${at}에서 예보돼요. 두 번째로 쉬는 자리부터 나오는 말이에요.`;
   if (w === 'cold' || w === 'hot') return `${month + 1}월 평균 기온이 ${p.temp[month]}℃예요. ${p.station} 관측소의 최근 10년 값이에요.`;
   if (w === 'wc') return '걷는 길 80m 안에 지도에 표시된 화장실이 없어요. 지도에 빠졌을 수 있으니 전화로 확인하세요.';
   return `도착해서 예보돼요. AI 6곳 가운데 ${p.models}곳만 추천한 곳이에요.`;
+}
+export const tipOf = (w, who) => WHO[who].wheels && (w === 'sit' || w === 'far') ? '가기 전에 전화해서 계단 없는 길과 경사로 위치를 물어보세요.' : WHO[who].wheels && w === 'wc' ? '휠체어로 들어갈 수 있는 화장실이 어디인지 전화로 먼저 확인하세요.' : WORDS[w].tip;
+// 여행 날 기록(log)과 예보(f)를 말과 구간으로 맞춰 본다. next는 다음 예보에 쓸 부담 배수.
+export function score(f, log, before = 1) {
+  const left = log.map(x => x.w + x.s), hit = [], miss = [];
+  for (const [w, u] of f) { const i = left.indexOf(w + leg(u / 100)); if (i >= 0) { left.splice(i, 1); hit.push(w); } else miss.push(w); }
+  const n = a => a.filter(w => w === 'far' || w === 'sit').length, said = n(log.map(x => x.w)), told = n(f.map(x => x[0]));
+  return { hit, miss, extra: left.length, next: Math.min(1.8, Math.max(.6, Math.round(before * Math.sqrt((said + 1) / (told + 1)) * 100) / 100)) };
 }
 export const pack = o => { const b = new TextEncoder().encode(JSON.stringify(o)); let s = ''; b.forEach(c => s += String.fromCharCode(c)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 export const unpack = s => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))));

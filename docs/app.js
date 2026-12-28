@@ -1,63 +1,131 @@
-import { walk, suggest, scene, plan, reason, place, stairAt, minutes, won, WORDS, PRAISE, LEGS, josa, esc, pack, unpack } from './core.mjs';
+import { walk, suggest, scene, plan, reason, tipOf, place, stairAt, minutes, won, WORDS, WHO, isWho, say, QUIZ, typeOf, LEG, leg, score, josa, esc, pack, unpack } from './core.mjs';
 const $ = i => document.getElementById(i), root = document.documentElement.dataset.root;
 const store = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* 저장이 막힌 브라우저에서도 화면은 그대로 쓴다 */ } } };
 const copy = async (text, note) => { try { await navigator.clipboard.writeText(text); note.textContent = '복사했어요. 가족 단톡방에 붙여 넣으세요.'; } catch { note.textContent = '복사가 막혀 있어요. 아래 글을 길게 눌러 복사하세요.'; const p = document.createElement('p'); p.className = 'raw'; p.textContent = text; note.after(p); } };
 const share = async (title, text, url, note) => { if (navigator.share) { try { await navigator.share({ title, text, url }); return; } catch (e) { if (e.name === 'AbortError') return; } } copy(`${text}\n${url}`, note); };
+const tuneOf = w => { const t = Number((store.get('tune') || {})[w]); return t >= .6 && t <= 1.8 ? t : 1; };
+// 부모님 목소리. 이 브라우저 안의 저장소에만 둔다.
+const voice = {
+  ctx: null, buf: {},
+  db: () => new Promise((ok, no) => { const q = indexedDB.open('geumjieo', 1); q.onupgradeneeded = () => q.result.createObjectStore('voice'); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }),
+  run: async (mode, act) => { const d = await voice.db(); return new Promise((ok, no) => { const q = act(d.transaction('voice', mode).objectStore('voice')); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }); },
+  wake: () => { voice.ctx ??= new (window.AudioContext || window.webkitAudioContext)(); if (voice.ctx.state === 'suspended') voice.ctx.resume(); return voice.ctx; },
+  set: async (k, blob) => { const raw = await blob.arrayBuffer(), b = await voice.wake().decodeAudioData(raw.slice(0)); if (b.duration > 12) throw new Error('long'); await voice.run('readwrite', o => o.put(raw, k)); voice.buf[k] = b; },
+  del: async k => { await voice.run('readwrite', o => o.delete(k)); delete voice.buf[k]; },
+  load: async k => { if (k in voice.buf) return voice.buf[k]; const raw = await voice.run('readonly', o => o.get(k)); return raw ? voice.buf[k] = await voice.wake().decodeAudioData(raw.slice(0)) : null; },
+  play: async k => { try { const b = await voice.load(k); if (!b) return; const n = voice.wake().createBufferSource(); n.buffer = b; n.connect(voice.ctx.destination); n.start(); } catch { /* 소리를 못 내도 말풍선은 그대로 나온다 */ } },
+};
 const link = (path, data) => new URL(root + path, location.href).href.replace(/index\.html$/, '') + '#' + pack(data);
 
 if ($('pic')) {
   let P = JSON.parse($('data').textContent); const ALL = $('all') && JSON.parse($('all').textContent), s = { u: 0, rests: [], said: -1 };
   let ev = [], timer = 0;
   const month = () => { const d = $('date').value; return d ? Number(d.slice(5, 7)) - 1 : 1; };
-  const opt = () => ({ month: month(), legs: Number($('legs').value), rests: s.rests });
-  const draw = () => { const e = $('pic'), W = e.clientWidth || 390, H = e.clientHeight || 300; e.setAttribute('viewBox', `0 0 ${W} ${H}`); e.innerHTML = scene(P, { W, H, u: s.u, rests: s.rests, events: ev, said: s.said }); };
+  const who = () => $('who').value, opt = () => ({ month: month(), who: who(), tune: tuneOf(who()), rests: s.rests });
+  const draw = () => { const e = $('pic'), W = e.clientWidth || 390, H = e.clientHeight || 300; e.setAttribute('viewBox', `0 0 ${W} ${H}`); e.innerHTML = scene(P, { W, H, u: s.u, rests: s.rests, events: ev, said: s.said, who: who() }); };
   const speak = () => {
     let i = -1; ev.forEach((e, k) => { if (e.u <= s.u + 1e-6) i = k; });
-    if (i > s.said && s.u > 0) navigator.vibrate?.(60);
+    if (i > s.said && s.u > 0) { navigator.vibrate?.(60); if (timer) voice.play(who() + ev[i].w); }
     s.said = i;
     const e = ev[i], left = Math.max(0, Math.round((1 - s.u) * P.meters / 10) * 10);
-    if (s.u === 0 && !e) { $('big').textContent = '"어디 한번 가 보자"'; $('why').textContent = `${P.start}에서 ${P.goal}까지 ${won(P.meters)}m예요. 아래 단추를 꾹 누르면 걸어요.`; }
-    else if (s.u >= 1 && (!e || e.u < 1)) { $('big').textContent = `"${PRAISE}"`; $('why').textContent = '도착했어요. 이 말은 칭찬이에요.'; }
-    else if (e && s.u - e.u < .16) { $('big').textContent = `"${WORDS[e.w].q}"`; $('why').textContent = `${place(P, e.u)}이에요. ${stairAt(P, e.u) ? '여기서 계단이 시작돼요. ' : ''}${left ? `아직 ${won(left)}m 남았어요.` : ''}`.replace('도착해서이에요', '도착했어요').replace('출발하자마자이에요', '출발하자마자예요'); }
-    else { $('big').textContent = '"…"'; $('why').textContent = `조용히 걷고 계세요. ${won(left)}m 남았어요.`; }
+    const c = WHO[who()], here = e && s.u - e.u < .07, real = here && c.real[e.w], big = t => { $('big').textContent = `"${t}"`; };
+    if (s.u === 0 && !e) { big('어디 한번 가 보자'); $('why').textContent = `${P.start}에서 ${P.goal}까지 갔다 오면 ${won(P.meters)}m예요. 아래 단추를 꾹 누르면 걸어요.`; }
+    else if (s.u >= 1 && !here) { big(c.praise); $('why').textContent = '다 돌아왔어요. 이 말은 칭찬이에요.'; }
+    else if (here) { big(say(e.w, who())); $('why').textContent = [place(P, e.u) + '.', c.wheels && (e.w === 'sit' || e.w === 'far') ? '내가 하면 안 되는 말이에요.' : '', real ? `속뜻은 "${real}"예요.` : '', stairAt(P, e.u) ? (c.wheels ? '여기서 계단이 시작돼서 그림은 멈춰요. 계단 없는 길을 먼저 알아보세요.' : '여기서 계단이 시작돼요.') : '', left && !(c.wheels && stairAt(P, e.u)) ? `${won(left)}m 남았어요.` : ''].filter(Boolean).join(' '); }
+    else if (Math.abs(s.u - .5) < .05) { big('여기까지 왔네'); $('why').textContent = `${P.goal}에 도착했어요. 이제 돌아가는 길 ${won(left)}m가 남았어요.`; }
+    else { big('…'); $('why').textContent = `조용히 걷고 계세요. ${won(left)}m 남았어요.`; }
     $('walk').value = Math.round(s.u * 100); $('walk').setAttribute('aria-valuetext', `${won(P.meters - left)}m 걸음`);
   };
   const list = () => {
     const o = opt(), pl = plan(P, o), base = walk(P, { ...o, rests: [] }).length, now = ev.length;
-    $('sum').textContent = now ? `이 길에서 금지어 ${now}마디가 예보됐어요` : '이 길은 조용할 것 같아요';
-    $('diff').textContent = s.rests.length ? (now < base ? `쉬는 곳을 정해서 ${base}마디가 ${now}마디로 줄었어요. 쉬는 곳은 ${s.rests.map(u => place(P, u)).join(', ')}이에요.` : `쉬는 곳을 정했지만 아직 ${now}마디예요. 자리를 옮겨 보세요.`) : (ev.some(e => e.w === 'far' || e.w === 'sit') ? '쉬는 곳을 정하면 줄일 수 있어요.' : '');
-    $('list').innerHTML = pl.map(x => `<li><a class="say"${ALL ? '' : ` href="${root}word/${x.w}/"`}>"${esc(WORDS[x.w].q)}"</a>${x.n > 1 ? `<b class="n">${x.n}번</b>` : ''}<p>${esc(reason(P, x.w, x.at, o.month))}</p><p class="do">${esc(WORDS[x.w].tip)}</p></li>`).join('') || `<li><span class="say">"${PRAISE}"</span><p>걱정되는 말이 없어요.</p></li>`;
+    const c = WHO[o.who];
+    const h = $('head'); if (h) h.textContent = c.group === '부모님' ? `부모님이 어디서 "${say('far', o.who)}" 하실지 알려 드려요` : c.wheels ? '내가 어디서 말실수할지 알려 드려요' : `어디서 "${say('far', o.who)}" 나올지 알려 드려요`;
+    $('sum').textContent = now ? `${c.name}, 금지어 ${now}마디 예보` : c.wheels ? '지도에 표시된 계단이나 가파른 길이 없어요' : '이 길은 조용할 것 같아요';
+    $('habit').textContent = c.habit + (c.wheels ? ' 이 예보는 들어갈 수 있는지를 판정하지 않아요. 지도에 빠진 턱과 계단이 있을 수 있어요.' : '');
+    $('tune').hidden = o.tune === 1; $('tune').querySelector('span').textContent = `지난 여행 채점을 반영해서 걷는 부담을 ${o.tune}배로 보고 있어요.`;
+    $('people').querySelectorAll('[data-who]').forEach(b => { const n = walk(P, { ...o, who: b.dataset.who, tune: tuneOf(b.dataset.who) }).length; b.setAttribute('aria-pressed', b.dataset.who === o.who); b.querySelector('b').textContent = n ? `${n}마디` : '조용함'; });
+    $('diff').textContent = s.rests.length ? (now < base ? `쉬는 곳을 정해서 ${base}마디가 ${now}마디로 줄었어요. 쉬는 곳은 ${s.rests.map(u => place(P, u)).join(', ')}이에요.` : `쉬는 곳을 정했지만 아직 ${now}마디예요. 자리를 옮겨 보세요.`) : (ev.some(e => e.w === 'far' || e.w === 'sit') && !WHO[o.who].wheels ? '쉬는 곳을 정하면 줄일 수 있어요.' : '');
+    $('list').innerHTML = pl.map(x => `<li><a class="say"${ALL ? '' : ` href="${root}word/${x.w}/"`}>"${esc(say(x.w, o.who))}"</a>${x.n > 1 ? `<b class="n">${x.n}번</b>` : ''}${c.real[x.w] ? `<p>속뜻은 "${esc(c.real[x.w])}"예요.</p>` : ''}<p>${esc(reason(P, x.w, x.at, o.month, o.who))}</p><p class="do">${esc(tipOf(x.w, o.who))}</p></li>`).join('') || `<li><span class="say">"${esc(c.praise)}"</span><p>${c.wheels ? '자료에 빠진 계단이 있을 수 있으니 가기 전에 전화로 확인하세요.' : '걱정되는 말이 없어요.'}</p></li>`;
     $('rest').textContent = s.rests.length ? '쉬는 곳 지우기' : '쉬는 곳 정해 주기';
-    $('time').textContent = `쉬지 않고 걸으면 ${minutes(P, o.legs)}분쯤 걸려요.`;
+    $('time').textContent = `쉬지 않고 걸으면 ${minutes(P, o.who)}분쯤 걸려요.`; $('rest').hidden = !!c.wheels; voices();
   };
   const calc = () => { ev = walk(P, opt()); s.said = -1; speak(); list(); draw(); };
-  const step = n => { s.u = Math.min(1, Math.max(0, s.u + n)); speak(); draw(); if (s.u >= 1) stop(); };
-  const stop = () => { clearInterval(timer); timer = 0; $('go').textContent = s.u >= 1 ? '처음부터 다시 걷기' : '꾹 눌러 함께 걷기'; };
-  const start = () => { if (timer) return; if (s.u >= 1) { s.u = 0; s.said = -1; } $('go').textContent = '걷는 중이에요'; step(.008); timer = setInterval(() => step(.008), 45); };
+  // 휠체어 그림은 지도에 표시된 첫 계단 앞에서 멈춘다.
+  const end = () => WHO[who()].wheels ? ev.find(e => e.w === 'sit')?.u ?? 1 : 1;
+  const step = n => { s.u = Math.min(end(), Math.max(0, s.u + n)); speak(); draw(); if (s.u >= end()) stop(); };
+  const stop = () => { clearInterval(timer); timer = 0; $('go').textContent = s.u >= end() ? '처음부터 다시 걷기' : '꾹 눌러 함께 걷기'; };
+  const start = () => { if (timer) return; try { voice.wake(); } catch { /* 소리 없는 브라우저 */ } if (s.u >= end()) { s.u = 0; s.said = -1; } $('go').textContent = '걷는 중이에요'; step(.005); timer = setInterval(() => step(.005), 45); };
+  // 목소리 녹음. 마이크나 받은 음성 파일 둘 다 된다.
+  let rec = null;
+  const voices = async () => {
+    const w = who(), box = $('voice'), ks = [...new Set(ev.map(e => e.w))]; box.closest('section').hidden = !!WHO[w].wheels; if (WHO[w].wheels) return;
+    const has = await Promise.all((ks.length ? ks : ['far']).map(async k => { try { return [k, !!await voice.run('readonly', o => o.get(w + k))]; } catch { return [k, false]; } }));
+    if (who() !== w || rec) return;
+    box.innerHTML = has.map(([k, on]) => `<li><span class="say">"${esc(say(k, w))}"</span><div class="row">${on ? `<button type="button" data-play="${k}">들어 보기</button><button type="button" class="line" data-del="${k}">지우기</button>` : `<button type="button" data-rec="${k}">녹음하기</button><label class="btn line">음성 파일 넣기<input type="file" accept="audio/*,video/mp4" data-file="${k}"></label>`}</div></li>`).join('');
+  };
+  const save = async (k, blob) => { const n = $('vnote'); try { if (blob.size > 5e6) throw new Error('long'); await voice.set(who() + k, blob); n.textContent = '담았어요. 위로 올라가 단추를 꾹 누르면 그 자리에서 이 목소리가 나와요.'; } catch (e) { n.textContent = e.message === 'long' ? '12초보다 긴 소리예요. 한마디만 잘라서 넣어 주세요.' : '이 소리는 읽지 못했어요. 다른 파일이나 녹음으로 해 보세요.'; } voices(); };
+  $('voice').addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return; const d = b.dataset, n = $('vnote');
+    if (d.play) { voice.wake(); voice.play(who() + d.play); return; }
+    if (d.del) { await voice.del(who() + d.del); n.textContent = '지웠어요.'; voices(); return; }
+    if (rec) { rec.stop(); return; }
+    try {
+      const st = await navigator.mediaDevices.getUserMedia({ audio: true }), parts = []; rec = new MediaRecorder(st);
+      const cut = setTimeout(() => rec?.stop(), 6000);
+      rec.ondataavailable = x => parts.push(x.data); rec.onstop = () => { clearTimeout(cut); st.getTracks().forEach(t => t.stop()); const type = rec.mimeType; rec = null; save(d.rec, new Blob(parts, { type })); };
+      rec.start(); b.textContent = '다 말했으면 누르기'; n.textContent = '지금 말해 달라고 하세요. 6초가 지나면 저절로 끝나요.';
+    } catch { rec = null; n.textContent = '마이크를 쓸 수 없어요. 카톡으로 받은 음성 파일을 넣어도 돼요.'; }
+  });
+  $('voice').addEventListener('change', e => { const f = e.target.files?.[0]; if (f) save(e.target.dataset.file, f); });
   const go = $('go');
   go.addEventListener('pointerdown', e => { go.setPointerCapture?.(e.pointerId); start(); });
   ['pointerup', 'pointercancel', 'lostpointercapture', 'blur'].forEach(t => go.addEventListener(t, stop));
   go.addEventListener('contextmenu', e => e.preventDefault());
   go.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); start(); } });
   go.addEventListener('keyup', stop);
-  $('walk').addEventListener('input', e => { s.u = e.target.value / 100; s.said = -1; speak(); draw(); });
+  $('walk').addEventListener('input', e => { s.u = Math.min(end(), e.target.value / 100); s.said = -1; speak(); draw(); });
   $('pic').addEventListener('click', e => { const r = $('pic').getBoundingClientRect(), u = (e.clientX - r.left - 22) / (r.width - 44); if (u < .03 || u > .97) return; const i = s.rests.findIndex(x => Math.abs(x - u) < .05); if (i >= 0) s.rests.splice(i, 1); else if (s.rests.length < 3) s.rests.push(u); else { $('diff').textContent = '쉬는 곳은 세 곳까지 정할 수 있어요. 정한 곳을 누르면 지워져요.'; return; } s.rests.sort((a, b) => a - b); calc(); });
-  $('rest').addEventListener('click', () => { if (s.rests.length) s.rests = []; else { s.rests = suggest(P, { month: month(), legs: Number($('legs').value) }); if (!s.rests.length) { calc(); $('diff').textContent = '이 길은 쉬는 곳을 정해도 예보가 달라지지 않아요.'; return; } } calc(); });
+  $('rest').addEventListener('click', () => { if (s.rests.length) s.rests = []; else { s.rests = suggest(P, { ...opt(), rests: [] }); if (!s.rests.length) { calc(); $('diff').textContent = '이 길은 쉬는 곳을 정해도 예보가 달라지지 않아요.'; return; } } calc(); });
   $('place').addEventListener('change', e => { keep(); if (ALL) { P = ALL.find(x => x.id === e.target.value); Object.assign(s, { u: 0, rests: [] }); calc(); return; } location.href = `${root}place/${e.target.value}/`; });
-  const keep = () => store.set('trip', { date: $('date').value, legs: $('legs').value });
-  ['date', 'legs'].forEach(i => $(i).addEventListener('change', () => { keep(); calc(); }));
+  const keep = () => store.set('trip', { date: $('date').value, who: who() });
+  const names = () => { $('by').value = WHO[who()].by; $('kid').value = WHO[who()].to; };
+  $('date').addEventListener('change', () => { keep(); calc(); });
+  const pick = w => { $('who').value = w; Object.assign(s, { u: 0, rests: [] }); keep(); names(); calc(); };
+  $('who').addEventListener('change', e => pick(e.target.value));
+  $('people').addEventListener('click', e => { const b = e.target.closest('[data-who]'); if (!b) return; pick(b.dataset.who); $('sum').scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
+  $('tune').querySelector('button').addEventListener('click', () => { const t = store.get('tune') || {}; delete t[who()]; store.set('tune', t); calc(); });
+  document.addEventListener('type', e => pick(e.detail));
   const words = () => { const w = [...new Set(ev.map(e => e.w))]; return w.length ? w : ['far']; };
-  const data = () => ({ v: 1, p: P.id, n: P.name, d: $('date').value, w: words(), r: s.rests.map(u => Math.round(u * P.meters / 10) * 10), a: $('who').value.trim().slice(0, 20), k: $('kid').value.trim().slice(0, 20) });
-  $('send').addEventListener('click', () => { const d = data(); share('여행 서약서', `${d.a || '부모님'}, ${josa(P.name, '을', '를')} 가기 전에 지장 한 번만 찍어 주세요.`, link('sign/', d), $('ok')); });
+  const data = () => ({ v: 2, c: who(), f: ev.map(e => [e.w, Math.round(e.u * 100)]), p: P.id, n: P.name, d: $('date').value, w: words(), r: s.rests.map(u => place(P, u)), a: $('by').value.trim().slice(0, 20), k: $('kid').value.trim().slice(0, 20) });
+  $('send').addEventListener('click', () => { const d = data(); share('여행 서약서', `${josa(P.name, '을', '를')} 가기 전에 지장 한 번만 찍어 주세요.`, link('sign/', d), $('ok')); });
   $('ics').addEventListener('click', () => {
     const d = $('date').value; if (!d) { $('ok').textContent = '가는 날을 먼저 골라 주세요.'; return; }
     const day = d.replace(/-/g, ''), nx = new Date(d + 'T00:00:00Z'); nx.setUTCDate(nx.getUTCDate() + 1);
-    const body = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//geumjieo//KO', 'BEGIN:VEVENT', `UID:${P.id}-${day}@geumjieo`, `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, '')}`, `DTSTART;VALUE=DATE:${day}`, `DTEND;VALUE=DATE:${nx.toISOString().slice(0, 10).replace(/-/g, '')}`, `SUMMARY:부모님과 ${P.name}`, `DESCRIPTION:쉬는 곳 ${s.rests.map(u => place(P, u)).join(' / ') || '아직 안 정함'}\\n여행 당일 벌점판 ${link('day/', data())}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:내일 부모님과 여행이에요. 금지어 예보를 다시 보세요.', 'TRIGGER:-PT4H', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    const body = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//geumjieo//KO', 'BEGIN:VEVENT', `UID:${P.id}-${day}@geumjieo`, `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, '')}`, `DTSTART;VALUE=DATE:${day}`, `DTEND;VALUE=DATE:${nx.toISOString().slice(0, 10).replace(/-/g, '')}`, `SUMMARY:${P.name} 가는 날`, `DESCRIPTION:쉬는 곳 ${s.rests.map(u => place(P, u)).join(' / ') || '아직 안 정함'}\\n여행 당일 벌점판 ${link('day/', data())}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:내일 여행이에요. 금지어 예보를 다시 보세요.', 'TRIGGER:-PT4H', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([body], { type: 'text/calendar' })); a.download = `${P.name}.ics`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     $('ok').textContent = '달력 파일을 받았어요. 열면 가기 전날 저녁 8시에 알려 줘요.';
   });
-  const t = store.get('trip'); if (t) { if (/^\d{4}-\d\d-\d\d$/.test(t.date || '')) $('date').value = t.date; if (LEGS.some(l => l[0] === t.legs)) $('legs').value = t.legs; }
+  const t = store.get('trip'); if (t) { if (/^\d{4}-\d\d-\d\d$/.test(t.date || '')) $('date').value = t.date; if (isWho(t.who)) $('who').value = t.who; }
+  const ask = new URLSearchParams(location.search).get('with'); if (isWho(ask)) $('who').value = ask; names();
   $('place').value = P.id; calc(); new ResizeObserver(draw).observe($('pic'));
+}
+
+// 질문 세 개로 부모님 유형 찾기
+if ($('quiz')) {
+  const box = $('quiz'), a = []; let i = 0;
+  const show = () => {
+    if (i < QUIZ.length) { box.innerHTML = `<p class="step">${QUIZ.length}개 중 ${i + 1}번째</p><p class="ask">${esc(QUIZ[i][0])}</p><div class="opts">${QUIZ[i][1].map(([k, t]) => `<button type="button" data-k="${k}">${esc(t)}</button>`).join('')}</div>${i ? '<button type="button" class="line" data-back>앞 질문으로</button>' : ''}`; return; }
+    const k = typeOf(a), c = WHO[k], here = !!$('pic');
+    box.innerHTML = `<p class="step">우리 부모님은</p><p class="ask">${esc(c.name.replace(/ 부모님$/, ""))}</p><p>${esc(c.line)} ${esc(c.habit)}</p><p class="say">"${esc(say('far', k))}"</p><div class="row">${here ? '<button type="button" data-use>이 유형으로 걸어 보기</button>' : `<a class="btn" href="${root}?with=${k}">이 유형으로 걸어 보기</a>`}<button type="button" class="line" data-share>가족에게 보내기</button><button type="button" class="line" data-again>다시 하기</button></div><p class="ok" id="qok" role="status"></p>`;
+    box.dataset.type = k;
+  };
+  box.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return; const d = b.dataset, k = box.dataset.type;
+    if (d.k) { a[i++] = d.k; show(); } else if ('back' in d) { i--; show(); } else if ('again' in d) { i = 0; show(); }
+    else if ('use' in d) { document.dispatchEvent(new CustomEvent('type', { detail: k })); $('big').scrollIntoView({ block: 'center' }); return; }
+    else if ('share' in d) { share('우리 부모님 유형', `우리 부모님은 ${WHO[k].name.replace(/ 부모님$/, "")}이래. 입버릇은 "${say('far', k)}"`, new URL(`${root}with/${k}/`, location.href).href, $('qok')); return; }
+    box.querySelector('.ask').focus?.(); 
+  }); show();
 }
 
 // 새 측정 주 소식. 느리거나 받지 못하면 그대로 알린다.
@@ -75,27 +143,41 @@ if ($('news')) {
   }; load();
 }
 
-const fromHash = () => { try { const d = unpack(location.hash.slice(1)); if (!d || typeof d.n !== 'string' || !Array.isArray(d.w)) return null; d.w = d.w.filter(w => Object.hasOwn(WORDS, w)); d.r = (Array.isArray(d.r) ? d.r : []).map(Number).filter(Number.isFinite); return d; } catch { return null; } };
+const fromHash = () => { try { const d = unpack(location.hash.slice(1)); if (!d || typeof d.n !== 'string' || !Array.isArray(d.w)) return null; d.w = d.w.filter(w => Object.hasOwn(WORDS, w)); d.c = isWho(d.c) ? d.c : 'plain'; d.r = (Array.isArray(d.r) ? d.r : []).filter(x => typeof x === 'string').map(x => x.slice(0, 40)).slice(0, 3); d.f = (Array.isArray(d.f) ? d.f : []).filter(x => Array.isArray(x) && Object.hasOwn(WORDS, x[0]) && x[1] >= 0 && x[1] <= 100); return d; } catch { return null; } };
 const dateKo = d => /^\d{4}-\d\d-\d\d$/.test(d || '') ? new Date(d + 'T00:00:00').toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' }) : '';
 const print = '<svg viewBox="0 0 100 120" aria-hidden="true"><g fill="none" stroke="#c2185b" stroke-width="4" stroke-linecap="round"><path d="M50 12C24 12 14 34 14 60S24 108 50 108 86 86 86 60 76 12 50 12Z"/><path d="M50 24C32 24 25 42 25 61S33 97 50 97 75 80 75 61 68 24 50 24Z"/><path d="M36 84C32 62 36 37 50 37S68 60 63 85"/><path d="M46 86C43 68 44 50 50 50S57 70 54 87"/><path d="M50 62V76"/></g></svg>';
 if ($('signbox')) {
-  const d = fromHash() || { n: '성산일출봉', w: ['sit', 'far', 'cold'], r: [], a: '', k: '', d: '', demo: true }, box = $('signbox');
-  const show = () => { box.innerHTML = `${d.demo ? '<p class="note">받은 서약서가 없어서 예시를 보여 드려요.</p>' : ''}<h1>${esc(d.n)} 여행 서약서</h1><p>${esc(dateKo(d.d))}</p><p class="lead">나는 여행하는 동안 이 말을 하지 않겠습니다.</p><ol>${d.w.map(w => `<li>${esc(WORDS[w].q)}</li>`).join('')}</ol>${d.r.length ? `<p class="lead">대신 ${d.r.map(m => won(m) + 'm 지점').join(', ')}에서 꼭 쉬어 갑니다.</p>` : ''}<p>서약하는 분 ${esc(d.a || '부모님')}<br>받는 사람 ${esc(d.k || '자녀')}</p>`; };
+  const d = fromHash() || { n: '성산일출봉', c: 'plain', w: ['sit', 'far', 'cold'], r: [], a: '', k: '', d: '', demo: true }, box = $('signbox');
+  const show = () => { box.innerHTML = `${d.demo ? '<p class="note">받은 서약서가 없어서 예시를 보여 드려요.</p>' : ''}<h1>${esc(d.n)} 여행 서약서</h1><p>${esc(dateKo(d.d))}</p><p class="lead">나는 여행하는 동안 이 말을 하지 않겠습니다.</p><ol>${d.w.map(w => `<li>${esc(say(w, d.c))}</li>`).join('')}</ol>${d.r.length ? `<p class="lead">대신 ${d.r.map(esc).join(', ')}에서 꼭 쉬어 갑니다.</p>` : ''}<p>서약하는 분 ${esc(d.a || WHO[d.c].by)}<br>받는 사람 ${esc(d.k || WHO[d.c].to)}</p>`; };
   show();
   const pad = $('pad'), done = () => { d.s = 1; pad.innerHTML = print; pad.disabled = true; pad.setAttribute('aria-label', '지장을 찍었어요'); $('back').hidden = false; $('padnote').textContent = '지장을 찍었어요. 이제 돌려보내세요.'; navigator.vibrate?.(80); };
   let h; const down = () => { if (d.s) return; pad.classList.add('on'); h = setTimeout(done, 700); }, up = () => { pad.classList.remove('on'); clearTimeout(h); };
-  if (d.s) { done(); $('padnote').textContent = `${d.a || '부모님'} 지장이 찍힌 서약서예요. 여행 날 벌점판을 여세요.`; $('back').hidden = true; }
+  if (d.s) { done(); $('padnote').textContent = `${d.a || WHO[d.c].by} 지장이 찍힌 서약서예요. 여행 날 벌점판을 여세요.`; $('back').hidden = true; }
   pad.addEventListener('pointerdown', down); ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => pad.addEventListener(t, up)); pad.addEventListener('contextmenu', e => e.preventDefault());
   pad.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); if (!d.s) done(); } });
   $('back').addEventListener('click', () => share('지장 찍은 서약서', `지장 찍었다. ${d.n} 가자.`, link('sign/', d), $('ok')));
   $('today').href = link('day/', d);
 }
 if ($('board')) {
-  const d = fromHash() || { n: '우리 여행', w: Object.keys(WORDS), r: [], a: '', k: '' }, key = 'day:' + (d.p || '') + (d.d || ''), c = store.get(key) || {}, all = [...new Set([...d.w, 'far', 'sit', 'cold', 'only'])];
+  const d = fromHash() || { n: '우리 여행', c: 'plain', f: [], w: ['far', 'sit', 'cold', 'wc'], r: [], a: '', k: '' }, key = 'day2:' + (d.p || '') + (d.d || '') + d.c, c = Object.assign({ log: [], at: 'go' }, store.get(key)), by = d.a || WHO[d.c].by, all = [...new Set([...d.w, 'far', 'sit', 'cold', 'only'])], q = w => say(w, d.c);
   $('dt').textContent = `${d.n} 벌점판`;
-  const total = () => Object.values(c).reduce((a, b) => a + b, 0), fee = () => Math.max(0, Number($('fee').value) || 0);
-  const show = () => { $('board').innerHTML = all.map(w => `<li><button type="button" data-w="${w}"><span>"${esc(WORDS[w].q)}"</span><b>${c[w] || 0}</b></button><button type="button" class="minus" data-m="${w}" aria-label="${esc(WORDS[w].q)} 하나 빼기">빼기</button></li>`).join(''); $('tot').textContent = total() ? `지금까지 ${total()}번, 모인 벌금은 ${won(total() * fee())}원이에요` : '아직 한 번도 안 하셨어요'; };
-  $('board').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const w = b.dataset.w, m = b.dataset.m; if (w) { c[w] = (c[w] || 0) + 1; navigator.vibrate?.(40); } else if (c[m]) c[m]--; store.set(key, c); show(); $('board').querySelector(w ? `[data-w=${w}]` : `[data-m=${m}]`).focus(); });
+  const keep = () => store.set(key, c), n = w => c.log.filter(x => x.w === w).length, total = () => c.log.length, fee = () => Math.max(0, Number($('fee').value) || 0);
+  const mark = () => {
+    if (!d.f.length) { $('mark').hidden = true; return; }
+    if (!c.done) { $('hit').textContent = '여행이 끝나면 채점하세요'; $('miss').textContent = `예보는 ${d.f.length}마디였어요. 말과 구간이 모두 맞으면 적중으로 세요.`; $('grade').textContent = '여행 끝, 예보 채점하기'; return; }
+    const r = score(d.f, c.log, c.before), t = r.next;
+    $('hit').textContent = `예보 ${d.f.length}마디 중 ${r.hit.length}마디가 맞았어요`;
+    $('miss').textContent = [r.miss.length ? `빗나간 말은 ${[...new Set(r.miss)].map(w => `"${q(w)}"`).join(', ')}예요.` : '빗나간 말이 없어요.', r.extra ? `예보에 없던 말도 ${r.extra}번 나왔어요.` : '', t > c.before ? '예보보다 더 힘들어하셔서 다음에는 걷는 부담을 더 크게 볼게요.' : t < c.before ? '예보보다 잘 걸으셔서 다음에는 걷는 부담을 더 작게 볼게요.' : '다음 예보도 같은 기준으로 볼게요.'].filter(Boolean).join(' ');
+    $('grade').textContent = '채점 취소하고 더 적기'; const all = store.get('tune') || {}; all[d.c] = t; store.set('tune', all);
+  };
+  const show = () => {
+    $('leg').innerHTML = Object.entries(LEG).map(([k, t]) => `<button type="button" data-leg="${k}" aria-pressed="${c.at === k}">${t}</button>`).join('');
+    $('board').innerHTML = all.map(w => `<li><button type="button" data-w="${w}"><span>"${esc(q(w))}"</span><b>${n(w)}</b></button><button type="button" class="minus" data-m="${w}" aria-label="${esc(q(w))} 하나 빼기">빼기</button></li>`).join('');
+    $('tot').textContent = total() ? `지금까지 ${total()}번, 모인 벌금은 ${won(total() * fee())}원이에요` : '아직 한 번도 안 나왔어요'; mark();
+  };
+  $('leg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; c.at = b.dataset.leg; keep(); show(); $('leg').querySelector(`[data-leg=${c.at}]`).focus(); });
+  $('board').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const w = b.dataset.w, m = b.dataset.m; if (w) { c.log.push({ w, s: c.at }); navigator.vibrate?.(40); } else { const i = c.log.findLastIndex(x => x.w === m); if (i >= 0) c.log.splice(i, 1); } keep(); show(); $('board').querySelector(w ? `[data-w=${w}]` : `[data-m=${m}]`).focus(); });
+  $('grade').addEventListener('click', () => { if (c.done) { c.done = false; const all = store.get('tune') || {}; all[d.c] = c.before; store.set('tune', all); } else { c.before = tuneOf(d.c); c.done = true; } keep(); show(); });
   $('fee').addEventListener('input', show); show();
-  $('res').addEventListener('click', () => { const top = Object.entries(c).filter(x => x[1]).sort((a, b) => b[1] - a[1])[0]; copy(`${d.n} 결산\n${total() ? `${d.a || '부모님'} 금지어 ${total()}번, 벌금 ${won(total() * fee())}원\n가장 많이 하신 말 "${WORDS[top[0]].q}" ${top[1]}번\n벌금은 저녁값에 보탭니다.` : `${d.a || '부모님'} 금지어 0번. 서약을 지키셨습니다.`}\n${new URL(root, location.href).href}`, $('ok')); });
+  $('res').addEventListener('click', () => { const top = all.map(w => [w, n(w)]).sort((a, b) => b[1] - a[1])[0], r = c.done ? score(d.f, c.log, c.before) : null; copy(`${d.n} 결산\n${total() ? `${by} 금지어 ${total()}번, 벌금 ${won(total() * fee())}원\n가장 많이 나온 말 "${q(top[0])}" ${top[1]}번${r ? `\n예보 ${d.f.length}마디 중 ${r.hit.length}마디 적중` : ''}\n벌금은 저녁값에 보탭니다.` : `${by} 금지어 0번. 서약을 지키셨습니다.`}\n${new URL(root, location.href).href}`, $('ok')); });
 }

@@ -26,7 +26,7 @@ if ($('pic')) {
     const o = opt(), pl = plan(P, o), base = walk(P, { ...o, rests: [] }).length, now = ev.length;
     $('sum').textContent = now ? `이 길에서 금지어 ${now}마디가 예보됐어요` : '이 길은 조용할 것 같아요';
     $('diff').textContent = s.rests.length ? (now < base ? `쉬는 곳을 정해서 ${base}마디가 ${now}마디로 줄었어요. 쉬는 곳은 ${s.rests.map(u => place(P, u)).join(', ')}이에요.` : `쉬는 곳을 정했지만 아직 ${now}마디예요. 자리를 옮겨 보세요.`) : (ev.some(e => e.w === 'far' || e.w === 'sit') ? '쉬는 곳을 정하면 줄일 수 있어요.' : '');
-    $('list').innerHTML = pl.map(x => `<li><a class="say" href="${root}word/${x.w}/">"${esc(WORDS[x.w].q)}"</a>${x.n > 1 ? `<b class="n">${x.n}번</b>` : ''}<p>${esc(reason(P, x.w, x.at, o.month))}</p><p class="do">${esc(WORDS[x.w].tip)}</p></li>`).join('') || `<li><span class="say">"${PRAISE}"</span><p>걱정되는 말이 없어요.</p></li>`;
+    $('list').innerHTML = pl.map(x => `<li><a class="say"${ALL ? '' : ` href="${root}word/${x.w}/"`}>"${esc(WORDS[x.w].q)}"</a>${x.n > 1 ? `<b class="n">${x.n}번</b>` : ''}<p>${esc(reason(P, x.w, x.at, o.month))}</p><p class="do">${esc(WORDS[x.w].tip)}</p></li>`).join('') || `<li><span class="say">"${PRAISE}"</span><p>걱정되는 말이 없어요.</p></li>`;
     $('rest').textContent = s.rests.length ? '쉬는 곳 지우기' : '쉬는 곳 정해 주기';
     $('time').textContent = `쉬지 않고 걸으면 ${minutes(P, o.legs)}분쯤 걸려요.`;
   };

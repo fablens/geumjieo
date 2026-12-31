@@ -46,6 +46,7 @@ const page = ({ path, title, desc, body, og = 'home', index = true }) => {
 ${body(r)}${src}<script type="module" src="${r}app.js"></script></body></html>`, index];
 };
 const ent = p => `<a href="${GR}e/${encodeURIComponent(p.slug)}">GenRank.com의 ${esc(p.name)}</a>`;
+const others = r => L.map(x => { const n = walk(x, def).length; return `<li><a href="${r}place/${x.id}/">${esc(x.name)}</a><span>${n ? `금지어 ${n}마디` : '조용한 길'}, <a href="${GR}e/${encodeURIComponent(x.slug)}" aria-label="GenRank.com에서 ${esc(x.name)} 보기">AI 추천 ${x.answers}번</a></span></li>`; });
 const forecast = (p, home) => r => {
   const ev = walk(p, def), pl = plan(p, def), d = { id: p.id, name: p.name, start: p.start, goal: p.goal, meters: p.meters, up: p.up, steps: p.steps, stairs: p.stairs, toilets: p.toilets, profile: p.profile, station: p.station, temp: p.temp, models: p.models };
   const qs = [...new Set(A.filter(a => a.entities.some(e => p.entities.includes(e.name))).map(a => a.q))];
@@ -59,7 +60,7 @@ const forecast = (p, home) => r => {
 <section class="band"><h2>진짜 목소리로 들어 보세요</h2><p>직접 한마디 해 달라고 부탁해서 담아 두면, 걷다가 예보된 자리에서 그 목소리가 나와요. 멀리 계시면 카톡으로 받은 음성을 넣어도 돼요. 소리는 이 기기에만 저장돼요.</p><ul class="voice" id="voice"><li><p>목소리를 담으려면 자바스크립트가 필요해요.</p></li></ul><p class="ok" id="vnote" role="status"></p></section>
 <section class="band oath"><h2>떠나기 전에 지장을 받아 두세요</h2><p>예보된 말과 쉬는 곳이 서약서에 들어가요. 받은 사람은 링크를 열고 지장만 꾹 찍으면 돼요.</p><div class="ctl"><label for="by">서약하는 분<input type="text" id="by" value="엄마, 아빠" maxlength="20"></label><label for="kid">받는 사람<input type="text" id="kid" value="큰애" maxlength="20"></label></div><div class="row"><button type="button" id="send">서약서 보내기</button><button type="button" class="line" id="ics">전날 알림 달력에 담기</button></div><p class="ok" id="ok" role="status"></p></section>
 <section class="band ai"><h2>${home ? fact : p.warn ? `AI가 ${esc(p.name)}의 오르막을 말한 줄은 ${p.warn}개예요` : `AI는 ${josa(esc(p.name), '을', '를')} ${p.answers}번 추천하고 오르막은 말하지 않았어요`}</h2><p>${home ? factBody : `여행지를 묻는 질문 ${Q.size}개의 AI 답변 ${A.length}개 중 ${p.answers}개가 이곳을 추천했어요. 가는 길의 오르막은 ${p.oneUp}m${p.steps >= 60 ? `, 계단은 ${won(p.steps / 2)}m` : ''}예요.`} 측정 주는 ${W}예요.</p><p>${ent(p)}${home ? '' : ` / ${qs.map(q => `<a href="${r}q/${q}/">${esc(Q.get(q))}</a>`).join(' / ')}`}</p></section>
-<section class="band"><h2>AI가 추천한 다른 길도 걸어 보세요</h2><ul class="places">${L.map(x => { const n = walk(x, def).length; return `<li><a href="${r}place/${x.id}/">${esc(x.name)}</a><span>${n ? `금지어 ${n}마디` : '조용한 길'}, AI 추천 ${x.answers}번</span></li>`; }).join('')}</ul></section>
+<section class="band"><h2>AI가 추천한 다른 길도 걸어 보세요</h2><p>추천 횟수를 누르면 GenRank.com의 그 장소 원문으로 가요. 측정 주는 ${W}예요.</p><ul class="places">${others(r).slice(0, 6).join('')}</ul><details><summary>나머지 ${L.length - 6}곳 보기</summary><ul class="places">${others(r).slice(6).join('')}</ul></details></section>
 <section class="band oath"><h2>이번 주에 바뀐 추천</h2><div id="news"><p>${week} 주 AI 답변 기준이에요.</p></div><p><a href="${CAT}">GenRank.com 관광 명소 순위</a> / ${[...Q].map(([s, t]) => `<a href="${r}q/${s}/">${esc(t)}</a>`).join(' / ')}</p></section></main>
 <script type="application/json" id="data">${JSON.stringify(d).replace(/</g, '\\u003c')}</script>`;
 };

@@ -272,7 +272,7 @@ if ($('plan')) {
 
 // 안 될 때 화면을 직접 겪어 보는 자리. 다른 화면과 같은 loadInto를 쓰고, 받는 함수만 바꿔 넣는다.
 if ($('trybox')) {
-  const ok = d => new Response(JSON.stringify(d)), get = { empty: async () => ok([]), slow: (u, o) => new Promise((yes, no) => { const t = setTimeout(() => fetch(u, o).then(yes, no), 5000); o.signal.addEventListener('abort', () => { clearTimeout(t); no(new Error('abort')); }); }), error: async () => new Response('', { status: 503 }), ok: fetch };
+  const ok = d => new Response(JSON.stringify(d)), get = { empty: async () => ok([]), slow: (u, o) => new Promise((yes, no) => { const t = setTimeout(() => fetch(u, o).then(yes, no), 5000); o.signal.addEventListener('abort', () => { clearTimeout(t); no(new Error('abort')); }); }), error: async () => new Response('', { status: 503 }), ok: (u, o) => fetch(u, o) };
   const run = async k => { const box = $('trybox'), d = await loadInto(root + 'places.json', { box, get: (u, o) => get[k](u, o), isEmpty: x => !x.length, retry: () => run('ok') }); if (d) box.innerHTML = `<p>${d.length}곳의 자료를 받았어요.</p>`; };
   $('tries').addEventListener('click', e => { const k = e.target.closest('button')?.dataset.try; if (k) run(k); });
 }

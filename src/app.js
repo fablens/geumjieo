@@ -127,7 +127,7 @@ if ($('pic')) {
     s.said = i;
     const e = ev[i], left = Math.max(0, Math.round((1 - s.u) * P.meters / 10) * 10);
     const c = WHO[who()], here = e && s.u - e.u < .07, real = here && c.real[e.w], big = t => { $('big').textContent = `"${t}"`; };
-    if (s.u === 0 && !e) { big('어디 한번 가 보자'); $('why').textContent = `${P.start}에서 ${P.goal}까지 갔다 오면 ${won(P.meters)}m예요. 걷기를 누르면 한마디 나올 자리에서 멈춰요.`; }
+    if (s.u === 0 && !e) { big('어디 한번 가 보자'); $('why').textContent = `${P.start}에서 ${P.goal}까지 갔다 오면 ${won(P.meters)}m예요. 함께 걸어 보기를 누르면 한마디 나올 자리에서 멈춰요.`; }
     else if (s.u >= 1 && !here) { big(c.praise); $('why').textContent = '다 돌아왔어요. 이 말은 칭찬이에요.'; }
     else if (here) { big(say(e.w, who())); $('why').textContent = [place(P, e.u) + '.', c.wheels && (e.w === 'sit' || e.w === 'far') ? '내가 하면 안 되는 말이에요.' : '', real ? `속뜻은 "${real}"예요.` : '', stairAt(P, e.u) ? (c.wheels ? '여기서 계단이 시작돼서 그림은 멈춰요. 계단 없는 길을 먼저 알아보세요.' : '여기서 계단이 시작돼요.') : '', left && !(c.wheels && stairAt(P, e.u)) ? `${won(left)}m 남았어요.` : ''].filter(Boolean).join(' '); }
     else if (Math.abs(s.u - .5) < .05) { big('여기까지 왔네'); $('why').textContent = `${P.goal}에 도착했어요. 이제 돌아가는 길 ${won(left)}m가 남았어요.`; }

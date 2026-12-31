@@ -42,3 +42,5 @@ ul,ol{margin:18px 0 0;padding:0;list-style:none}
 .top .btn{color:#fff}
 .places span a{font-size:14px;display:inline-block;padding:4px 0}details{margin-top:8px}summary{cursor:pointer;min-height:48px;display:flex;align-items:center;font:21px var(--head);color:var(--acc)}
 .words button{margin-top:12px;font-size:19px;min-height:48px}
+nav .brand{font:22px var(--head);text-decoration:none;flex-basis:100%}
+@media(min-width:760px){nav .brand{flex-basis:auto}}

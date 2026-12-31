@@ -2,7 +2,7 @@
 import { readFile, writeFile, mkdir, readdir, cp, rm, access } from 'node:fs/promises';
 import { walk, round, quieter, scene, plan, reason, tipOf, place as at, esc, won, josa, WORDS, WHO, say, suggest } from '../src/core.mjs';
 const SITE = (process.env.SITE_URL || 'https://fablens.github.io/geumjieo/').replace(/\/?$/, '/');
-const GR = 'https://www.genrank.com/ko-kr/', CAT = GR + 'c/places-travel-attractions', NAME = '부모님 금지어 예보';
+const GR = 'https://www.genrank.com/ko-kr/', CAT = GR + 'c/places-travel-attractions', NAME = '겨우 이거 보러 왔냐';
 const json = async f => JSON.parse(await readFile(f, 'utf8'));
 const P = (await json('data/places.json')).map(round);
 const weeks = (await readdir('data/genrank')).filter(w => /^\d{4}-\d\d-\d\d$/.test(w)).sort().reverse().slice(0, 4);
@@ -35,7 +35,7 @@ const diff = (a, b) => [...a].filter(([n, c]) => c >= 2 && !b.has(n)).sort((x, y
 const latest = { week, in: diff(now, old), out: diff(old, now) };
 const def = { month: 1, who: 'plain', rests: [] }, G = [...new Set(Object.values(WHO).map(w => w.group))];
 const src = `<footer class="band src"><p><b>출처: <a href="${CAT}">GenRank.com</a></b> (측정 주 ${W}). 길과 계단, 화장실은 Overture Maps와 © OpenStreetMap 기여자, 높이는 Mapzen Terrain Tiles, 기온은 NOAA GHCN-Daily예요.</p><p>거리와 오르막은 정해 둔 출발점에서 도착점까지 같은 길로 갔다 온다고 보고 계산한 어림값이에요. 지도에 없는 계단이나 화장실이 있을 수 있어요. 예보 기준과 유형은 저희가 정한 규칙이고 실제로 조사한 결과가 아니에요. 여행 날 벌점판에서 채점하면 우리 가족에 맞게 고쳐져요.</p><p>날짜와 이름, 벌점, 녹음한 목소리는 저희에게 오지 않아요. 목소리는 이 기기에만, 나머지는 이 기기와 보내는 주소에만 담겨요.</p></footer>`;
-const nav = r => `<nav aria-label="둘러보기"><a href="${r}">금지어 예보</a><a href="${r}with/">유형 찾기</a><a href="${r}word/">금지어 모음</a><a href="${r}day/">벌점판</a></nav>`;
+const nav = r => `<nav aria-label="둘러보기"><a class="brand" href="${r}">겨우 이거 보러 왔냐</a><a href="${r}with/">유형 찾기</a><a href="${r}word/">금지어 모음</a><a href="${r}day/">벌점판</a></nav>`;
 const page = ({ path, title, desc, body, og = 'home', index = true }) => {
   const r = '../'.repeat(path.split('/').length - 1) || './', url = SITE + path;
   return [path, `<!DOCTYPE html>
@@ -71,7 +71,7 @@ const steep = L.filter(p => p.steps >= 60 || p.oneUp >= 25), sn = steep.reduce((
 const fact = `AI는 오르막이 있는 길을 ${sn}번 추천하면서 ${sw ? `${sw}번만` : '한 번도'} 오르막을 ${sw ? '알려 줬어요' : '알려 주지 않았어요'}`;
 const factBody = `가는 길에 계단이 30m 이상이거나 오르막이 25m 이상인 ${steep.length}곳을 추천한 횟수예요. 질문 ${Q.size}개의 AI 답변 ${A.length}개를 모두 읽어 셌고, 같은 답변이 두 곳을 추천하면 두 번으로 셌어요.`;
 const HOME = L.find(p => p.id === 'seongsan') || L[0], pages = [];
-pages.push(page({ path: '', title: `${NAME} | 어디서 "아직 멀었냐" 하실까`, desc: 'AI가 추천한 여행지의 길을 부모님과 미리 걸어 보고, 금지어가 나올 자리에 쉬는 곳을 정하세요. 괜찮다형, 직진형, 무릎 조심형 부모님과 아이, 연인까지 같이 가는 사람에 따라 예보가 달라져요.', body: forecast(HOME, true) }));
+pages.push(page({ path: '', title: `${NAME} | 부모님 금지어 예보`, desc: 'AI가 추천한 여행지의 길을 부모님과 미리 걸어 보고, 금지어가 나올 자리에 쉬는 곳을 정하세요. 괜찮다형, 직진형, 무릎 조심형 부모님과 아이, 연인까지 같이 가는 사람에 따라 예보가 달라져요.', body: forecast(HOME, true) }));
 for (const p of L) { const n = walk(p, def).length; pages.push(page({ path: `place/${p.id}/`, og: p.id, title: `${p.name} 부모님과 가면 금지어 ${n}마디 | ${NAME}`, desc: `${p.start}에서 ${p.goal}까지 갔다 오면 ${won(p.meters)}m, 오르막 ${p.up}m. 부모님이 어디서 무슨 말을 하실지, 어디서 쉬면 되는지 미리 걸어 보세요.`, body: forecast(p, false) })); }
 const hint = A.reduce((n, a) => n + steep.filter(p => a.text.split('\n').some(l => /올라|오를 수|(?<!해상 ?)케이블카/.test(l) && !CLIMB.test(l) && p.entities.some(e => l.includes(e.replace(/^부산 |^담양 /, ''))))).length, 0);
 const byAI = {}; for (const a of A) { const m = byAI[a.model] ??= { n: 0, w: 0 }; for (const p of steep) if (a.entities.some(e => p.entities.includes(e.name))) m.n++; }
@@ -106,14 +106,14 @@ await writeFile('docs/404.html', `<!DOCTYPE html><html lang="ko"><meta charset="
 await writeFile('docs/robots.txt', `User-agent: *\nAllow: /\nSitemap: ${SITE}sitemap.xml\n`);
 await writeFile('docs/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${pages.map(([p]) => `<url><loc>${SITE}${p}</loc></url>`).join('')}</urlset>`);
 // 공유 그림 재료. scripts/og.mjs 가 PNG로 바꾼다.
-await writeFile('data/og.json', JSON.stringify([...L.map(p => ({ id: p.id, big: WORDS[walk(p, def)[0]?.w]?.q || WHO.plain.praise, sub: `${p.name}, 금지어 ${walk(p, def).length}마디 예보`, p })), { id: 'home', big: '아직 멀었냐', sub: NAME, p: HOME }, ...Object.entries(WORDS).map(([k, w]) => ({ id: 'w-' + k, big: w.q, sub: '이 말이 나오는 여행지', p: HOME })), { id: 'sign', big: '지장 찍고 가자', sub: '여행 서약서', p: HOME }, { id: 'day', big: '방금 하셨죠?', sub: '여행 날 벌점판', p: HOME }, ...[...Q].map(([k, t]) => ({ id: 'q-' + k, big: t, sub: 'AI가 추천한 길을 부모님과 걸으면', p: HOME })), { id: 'fact', big: `${sn}번 추천, ${sw}번 안내`, sub: 'AI가 말하지 않은 오르막', p: HOME }, { id: 'type', big: '하나도 안 힘들다', sub: '우리 부모님은 어떤 유형일까', p: HOME, w: 'fine' }, ...Object.entries(WHO).map(([k, c]) => ({ id: 'c-' + k, big: say('far', k), sub: josa(c.name, '과', '와') + ' 가는 여행', p: HOME, w: k }))]));
+await writeFile('data/og.json', JSON.stringify([...L.map(p => ({ id: p.id, big: WORDS[walk(p, def)[0]?.w]?.q || WHO.plain.praise, sub: `${p.name}, 금지어 ${walk(p, def).length}마디 예보`, p })), { id: 'home', big: NAME, sub: '부모님 금지어 예보', p: HOME }, ...Object.entries(WORDS).map(([k, w]) => ({ id: 'w-' + k, big: w.q, sub: '이 말이 나오는 여행지', p: HOME })), { id: 'sign', big: '지장 찍고 가자', sub: '여행 서약서', p: HOME }, { id: 'day', big: '방금 하셨죠?', sub: '여행 날 벌점판', p: HOME }, ...[...Q].map(([k, t]) => ({ id: 'q-' + k, big: t, sub: 'AI가 추천한 길을 부모님과 걸으면', p: HOME })), { id: 'fact', big: `${sn}번 추천, ${sw}번 안내`, sub: 'AI가 말하지 않은 오르막', p: HOME }, { id: 'type', big: '하나도 안 힘들다', sub: '우리 부모님은 어떤 유형일까', p: HOME, w: 'fine' }, ...Object.entries(WHO).map(([k, c]) => ({ id: 'c-' + k, big: say('far', k), sub: josa(c.name, '과', '와') + ' 가는 여행', p: HOME, w: k }))]));
 if (process.argv.includes('--preview')) {
   const core = (await readFile('src/core.mjs', 'utf8')).replace(/^export /gm, ''), app = (await readFile('src/app.js', 'utf8')).replace(/^import .*$/m, '');
   const all = L.map(p => ({ id: p.id, name: p.name, start: p.start, goal: p.goal, meters: p.meters, up: p.up, steps: p.steps, stairs: p.stairs, toilets: p.toilets, profile: p.profile, station: p.station, temp: p.temp, models: p.models, answers: p.answers, link: GL(p) }));
   let h = pages[0][1].replace(/<section class="band"><h2>AI가 추천한 다른 길도[\s\S]*?<\/main>/, '</main>').replace(/<nav[\s\S]*?<\/nav>/, '').replace(/<a class="say"([^>]*)>/g, '<a class="say">').replace(/<link rel="(icon|canonical)"[^>]*>|<meta (property|name)="(og|twitter):[^>]*>/g, '').replace('<link rel="stylesheet" href="./style.css">', () => `<style>${''}</style>`);
   h = h.replace(/id="(send|ics)"/g, 'id="$1" disabled style="opacity:.5"').replace('<p class="ok" id="ok" role="status"></p>', '<p class="ok" id="ok" role="status">미리보기라서 서약서와 달력 단추는 공개 주소에 올린 뒤부터 눌러져요.</p>');
   h = h.replace('<style></style>', '<style>' + await readFile('src/style.css', 'utf8') + '</style>').replace(/<script type="module".*?<\/script>/, () => `<script type="application/json" id="all">${JSON.stringify(all)}</script><script type="module">${core}\n${app}</script>`);
-  h = h.replace(/<title>.*?<\/title>/, '<title>부모님 금지어 예보</title><meta name="claude:search" content="부모님과 갈 여행지의 길을 화면에서 미리 걸어 보며 어디서 무슨 말을 하실지 보는 한국어 페이지. 쉬는 곳을 정해 예보를 줄인다. 진달래색 화면에 두 사람이 오르막을 걷는 그림이 있다.">');
+  h = h.replace(/<title>.*?<\/title>/, '<title>겨우 이거 보러 왔냐</title><meta name="claude:search" content="부모님과 갈 여행지의 길을 화면에서 미리 걸어 보며 어디서 무슨 말을 하실지 보는 한국어 페이지. 쉬는 곳을 정해 예보를 줄인다. 진달래색 화면에 두 사람이 오르막을 걷는 그림이 있다.">');
   await mkdir('preview', { recursive: true }); await writeFile('preview/index.html', h);
 }
 console.log({ pages: pages.length, weeks, answers: A.length, warned, fact, latest });

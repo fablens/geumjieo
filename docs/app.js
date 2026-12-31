@@ -65,7 +65,7 @@ if ($('pic')) {
   const list = () => {
     const o = opt(), pl = plan(P, o), base = walk(P, { ...o, rests: [] }).length, now = ev.length;
     const c = WHO[o.who];
-    const h = $('head'); if (h) h.textContent = c.wheels ? '내가 어디서 말실수할지 알려 드려요' : `"${say('far', o.who)}"부터 "${say(c.skip?.includes('cost') ? 'taste' : 'cost', o.who)}"까지 미리 알려 드려요`;
+    const h = $('head'); if (h) h.textContent = c.wheels ? '내가 어디서 말실수할지 알려 드려요' : ((a, b) => a.length + b.length > 24 ? `"${a}" 나올 자리를 미리 알려 드려요` : `"${a}"부터 "${b}"까지 미리 알려 드려요`)(say('far', o.who), say(c.skip?.includes('cost') ? 'taste' : 'cost', o.who));
     $('sum').textContent = now ? `${c.name}, 금지어 ${now}마디 예보` : c.wheels ? '지도에 표시된 계단이나 가파른 길이 없어요' : '이 길은 조용할 것 같아요';
     $('habit').textContent = c.habit + (c.wheels ? ' 이 예보는 들어갈 수 있는지를 판정하지 않아요. 지도에 빠진 턱과 계단이 있을 수 있어요.' : '');
     $('tune').hidden = o.tune === 1; $('tune').querySelector('span').textContent = `지난 여행 채점을 반영해서 걷는 부담을 ${o.tune}배로 보고 있어요.`;

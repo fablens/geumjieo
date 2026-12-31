@@ -110,7 +110,7 @@ export function atHome(price, n, v) {
 export const between = (price, list) => ({ over: list.filter(x => x[1] <= price).at(-1), under: list.find(x => x[1] > price) });
 export const GOOD = ['여기는 또 오자', '양도 많고 좋네', '반찬이 잘 나온다'];
 export function meal({ price = 0, kind = 'rice', wait = 0, floor = false, tired = 0, paid, booked, chair }, who = 'plain', purse = 1) {
-  const c = WHO[who], line = PRICE * (c.purse || 1) * c.hold * purse, w = booked ? 0 : wait, out = [];
+  const c = WHO[who], line = lineOf(who, purse), w = booked ? 0 : wait, out = [];
   if (w >= (who === 'fast' ? 10 : 20 * c.hold)) out.push('wait');
   if (tired >= 4 && w >= 10) out.push('hungry');
   if (floor && !chair) out.push('seat');
@@ -202,9 +202,9 @@ export function readPlan(text, { places, eats, others }) {
     for (const x of names) { const i = l.indexOf(x.n); if (i < 0) continue; got.push({ i, x }); l = l.slice(0, i) + '\u0001'.repeat(x.n.length) + l.slice(i + x.n.length); }
     got.sort((a, b) => a.i - b.i); const ate = got.some(g => g.x.e);
     got.forEach(({ i, x }, k) => {
-      const key = x.p?.id || x.n, part = line.slice(i, got[k + 1]?.i), had = out.find(o => o.key === key);
+      const key = x.p?.id || x.n, part = line.slice(i, got[k + 1]?.i), near = line.slice(k ? got[k - 1].i + got[k - 1].x.n.length : 0, i) + part, had = out.find(o => o.key === key);
       if (x.p) { if (had) had.climb ||= CLIMB.test(line); else out.push({ t: 'walk', key, day, p: x.p, climb: CLIMB.test(line) }); }
-      else if (x.e) { if (had) { had.price ||= each(part); had.cheap ||= CHEAP.test(part); } else out.push({ t: 'meal', key, day, n: x.e.n, e: x.e, kind: kindOf(x.e.n), price: each(part), cheap: CHEAP.test(part) }); }
+      else if (x.e) { if (had) { had.price ||= each(part); had.cheap ||= CHEAP.test(near); } else out.push({ t: 'meal', key, day, n: x.e.n, e: x.e, kind: kindOf(x.e.n), price: each(part), cheap: CHEAP.test(near) }); }
       else if (!had) out.push({ t: 'none', key, day, n: x.o });
     });
     if (!ate && MEAL.test(line) && !/^#/.test(line)) { const n = raw.replace(/\([^)]*\)|[*#_`|]|^\s*[-\d.]+\s*/g, ' ').replace(/\s+/g, ' ').trim().replace(/\s*:\s*/, ' ').slice(0, 32), key = 'm' + day + n; if (n && !seen.has(key)) { seen.add(key); out.push({ t: 'meal', key, day, n, kind: kindOf(line), price: each(line), cheap: CHEAP.test(line) }); } }

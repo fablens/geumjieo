@@ -33,7 +33,7 @@ const slip = async ({ h, price, bite, heads }) => {
   return new Promise((ok, no) => e.toBlob(b => b ? ok(b) : no(new Error('blob')), 'image/png'));
 };
 // 한 번 열면 여행지에서 인터넷이 끊겨도 열리게 담아 둔다.
-if (root !== undefined && 'serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register(root + 'sw.js').catch(() => { /* 막힌 브라우저에서는 평소처럼 쓴다 */ });
+if (root !== undefined && 'serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register(root + 'sw.js').then(() => navigator.serviceWorker.ready).then(r => r.active.postMessage([location.href.split('#')[0], ...performance.getEntriesByType('resource').map(x => x.name).filter(x => /^https:\/\/fonts\./.test(x))])).catch(() => { /* 막힌 브라우저에서는 평소처럼 쓴다 */ });
 // 식사 예보. 길 예보 쪽에서도, 식사만 보는 쪽에서도 같은 자리를 쓴다.
 const table = { w: [], m: null };
 if ($('meal')) {
@@ -93,7 +93,7 @@ if ($('meal')) {
     $('cash').addEventListener('input', e => { quit(); set(Number(e.target.value)); });
     $('faces').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; quit(); $('who').value = b.dataset.face; $('who').dispatchEvent(new Event('change', { bubbles: true })); $('mineok').textContent = '손잡이를 옮기고 누르면 우리 집 기준으로 바뀌어요.'; show(); });
     $('tags').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; quit(); $('eat').value = ''; $('own').hidden = false; $('eatname').value = b.dataset.n; set(Number(b.dataset.cash)); });
-    $('fresh')?.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; quit(); set(Number(b.dataset.cash)); $('dish').closest('header').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); });
+    $('fresh')?.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; quit(); $('eat').value = ''; $('own').hidden = false; $('eatname').value = b.dataset.n; set(Number(b.dataset.cash)); $('dish').closest('header').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); });
     // 우리 집 기준. 고른 값을 그 유형의 첫마디 값으로 저장하고, 예보와 막대와 일정이 모두 이 값을 쓴다.
     $('mine').addEventListener('click', () => {
       quit(); const w = who(), all = store.get('purse') || {}, base = lineOf(w), v = Number($('price').value) || 0, back = purse() !== 1 && Math.abs(v - lineOf(w, purse())) < 250;
@@ -271,11 +271,18 @@ if ($('board')) {
     const r = score(d.f, c.log, c.before), t = r.next;
     $('hit').textContent = d.f.length ? `예보 ${d.f.length}마디 중 ${r.hit.length}마디가 맞았어요` : r.extra ? '조용할 거라는 예보가 빗나갔어요' : '조용할 거라는 예보가 맞았어요';
     $('miss').textContent = [r.miss.length ? `빗나간 말은 ${[...new Set(r.miss)].map(w => `"${q(w)}"`).join(', ')}예요.` : '빗나간 말이 없어요.', r.extra ? `예보에 없던 말도 ${r.extra}번 나왔어요.` : '', !d.f.some(x => x[1] <= 100) ? '' : t > c.before ? '예보보다 더 힘들어하셔서 다음에는 걷는 부담을 더 크게 볼게요.' : t < c.before ? '예보보다 잘 걸으셔서 다음에는 걷는 부담을 더 작게 볼게요.' : '다음 예보도 같은 기준으로 볼게요.'].filter(Boolean).join(' ');
-    $('grade').textContent = '채점 취소하고 더 적기'; const all = store.get('tune') || {}; all[d.c] = t; store.set('tune', all);
+    $('grade').textContent = '채점 취소하고 더 적기';
+    if (c.set) $('miss').textContent += ` 다음 식사는 1인 ${won(lineOf(d.c, c.set))}원부터 비싸다고 볼게요.`;
+  };
+  // 채점 결과를 다음 예보에 반영한다. 다시 열어 보기만 할 때는 아무것도 바꾸지 않는다.
+  const apply = () => {
+    if (!c.done) return; const all = store.get('tune') || {}, ps = store.get('purse') || {}; all[d.c] = score(d.f, c.log, c.before).next; store.set('tune', all);
+    if (c.set) { if (c.purse) ps[d.c] = c.purse; else delete ps[d.c]; delete c.set; }
     if (d.m?.p) {
-      const told = d.f.some(x => x[0] === 'cost'), did = c.log.some(x => x.w === 'cost' && x.s === 'meal'), ps = store.get('purse') || {}, k = PRICE * (WHO[d.c].purse || 1) * WHO[d.c].hold;
-      if (told !== did && rated()) { ps[d.c] = Math.min(4, Math.max(.4, Math.round(d.m.p * (did ? 1 : 1.1) / k * 100) / 100)); store.set('purse', ps); $('miss').textContent += ` 다음 식사는 1인 ${won(Math.round(k * ps[d.c] / 100) * 100)}원부터 비싸다고 볼게요.`; }
+      const told = d.f.some(x => x[0] === 'cost'), did = c.log.some(x => x.w === 'cost' && x.s === 'meal'), k = PRICE * (WHO[d.c].purse || 1) * WHO[d.c].hold;
+      if (told !== did && rated()) c.set = ps[d.c] = Math.min(4, Math.max(.4, Math.round(d.m.p * (did ? 1 : 1.1) / k * 100) / 100));
     }
+    store.set('purse', ps);
   };
   const rated = () => verdict(c.good.reduce((a, b) => a + b, 0), c.log.filter(x => x.s === 'meal').length);
   const show = () => {
@@ -285,8 +292,8 @@ if ($('board')) {
     $('tot').textContent = total() ? `지금까지 ${total()}번, 모인 벌금은 ${won(total() * fee())}원이에요` : '아직 한 번도 안 나왔어요'; const v = rated(); $('eatmark').textContent = food || v ? `${d.m?.n || '오늘 밥집'}: ${v || '들은 말을 눌러서 평가해 주세요'}` : ''; mark();
   };
   $('leg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; c.at = b.dataset.leg; keep(); show(); $('leg').querySelector(`[data-leg=${c.at}]`).focus(); });
-  $('board').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const w = b.dataset.w, m = b.dataset.m, g = b.dataset.good ?? b.dataset.less; if (g !== undefined) { c.good[g] = Math.max(0, c.good[g] + (b.dataset.good !== undefined ? 1 : -1)); keep(); show(); $('board').querySelector(`[data-${b.dataset.good !== undefined ? 'good' : 'less'}="${g}"]`).focus(); return; } if (w) { c.log.push({ w, s: c.at }); navigator.vibrate?.(40); } else { const i = c.log.findLastIndex(x => x.w === m); if (i >= 0) c.log.splice(i, 1); } keep(); show(); $('board').querySelector(w ? `[data-w=${w}]` : `[data-m=${m}]`).focus(); });
-  $('grade').addEventListener('click', () => { if (c.done) { c.done = false; const all = store.get('tune') || {}; all[d.c] = c.before; store.set('tune', all); const ps = store.get('purse') || {}; if (c.purse) ps[d.c] = c.purse; else delete ps[d.c]; store.set('purse', ps); } else { c.before = tuneOf(d.c); c.purse = (store.get('purse') || {})[d.c]; c.done = true; } keep(); show(); });
+  $('board').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const w = b.dataset.w, m = b.dataset.m, g = b.dataset.good ?? b.dataset.less; if (g !== undefined) { c.good[g] = Math.max(0, c.good[g] + (b.dataset.good !== undefined ? 1 : -1)); apply(); keep(); show(); $('board').querySelector(`[data-${b.dataset.good !== undefined ? 'good' : 'less'}="${g}"]`).focus(); return; } if (w) { c.log.push({ w, s: c.at }); navigator.vibrate?.(40); } else { const i = c.log.findLastIndex(x => x.w === m); if (i >= 0) c.log.splice(i, 1); } apply(); keep(); show(); $('board').querySelector(w ? `[data-w=${w}]` : `[data-m=${m}]`).focus(); });
+  $('grade').addEventListener('click', () => { if (c.done) { c.done = false; const all = store.get('tune') || {}; all[d.c] = c.before; store.set('tune', all); const ps = store.get('purse') || {}; if (c.set && ps[d.c] === c.set) { if (c.purse) ps[d.c] = c.purse; else delete ps[d.c]; store.set('purse', ps); } delete c.set; } else { c.before = tuneOf(d.c); c.purse = (store.get('purse') || {})[d.c]; c.done = true; apply(); } keep(); show(); });
   $('fee').addEventListener('input', show); show();
   $('res').addEventListener('click', () => { const top = [...all, ...eat].map(w => [w, n(w)]).sort((a, b) => b[1] - a[1])[0], r = c.done ? score(d.f, c.log, c.before) : null; copy(`${d.n} 결산\n${total() ? `${by} 금지어 ${total()}번, 벌금 ${won(total() * fee())}원\n가장 많이 나온 말 "${q(top[0])}" ${top[1]}번${r ? `\n예보 ${d.f.length}마디 중 ${r.hit.length}마디 적중` : ''}${rated() ? `\n${d.m?.n || '밥집'} 평가 ${rated()}` : ''}\n벌금은 저녁값에 보탭니다.` : `${by} 금지어 0번. 서약을 지키셨습니다.`}\n${new URL(root, location.href).href}`, $('ok')); });
 }

@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFile } from 'node:fs/promises';
-import { walk, round, suggest, quieter, score, typeOf, WHO, QUIZ, pack, unpack, josa, meal, verdict, readPlan, dayPlan, askBack, bare, atHome, between } from '../src/core.mjs';
+import { walk, round, suggest, quieter, score, typeOf, WHO, QUIZ, pack, unpack, josa, meal, verdict, readPlan, dayPlan, askBack, bare, atHome, between, lineOf } from '../src/core.mjs';
 const P = JSON.parse(await readFile('data/places.json', 'utf8')).map(p => ({ ...round(p), models: 5 })), s = P.find(p => p.id === 'seongsan');
 test('무릎이 안 좋으면 예보가 줄지 않는다', () => { for (const p of P) assert.ok(walk(p, { month: 3, who: 'knee' }).length >= walk(p, { month: 3, who: 'fast' }).length, p.id); });
 test('권한 쉬는 곳은 예보를 늘리지 않는다', () => { for (const p of P) for (const who in WHO) { const o = { month: 3, who }; assert.ok(walk(p, { ...o, rests: suggest(p, o) }).length <= walk(p, o).length, p.id); } });
@@ -30,3 +30,5 @@ test('비쌀수록 집밥 상도 좋아진다', () => assert.deepEqual([5000, 20
 test('식당 평균값 사이를 찾는다', () => { assert.equal(between(15000, V.out.list).over[0], '냉면'); assert.equal(between(15000, V.out.list).under[0], '삼계탕'); assert.equal(between(90000, V.out.list).under, undefined); assert.equal(between(1000, V.out.list).over, undefined); });
 test('첫 화면과 근거 쪽의 숫자가 같다', async () => { const [h, f] = await Promise.all(['docs/index.html', 'docs/fact/index.html'].map(x => readFile(x, 'utf8'))), t = h.match(/싸다고 (\d+)번 말하면서 얼마인지는 (\d+)번/); assert.ok(f.includes(t[0])); assert.equal((f.match(/\. 값 (있음|없음)<\/p>/g) || []).length, Number(t[1])); assert.equal((f.match(/\. 값 있음<\/p>/g) || []).length, Number(t[2])); });
 test('싸다고만 하고 값이 없는 식사를 알아본다', () => { const [a, b] = readPlan('점심: 가성비 좋은 백반집\n저녁: 저렴한 국밥집 (9,000원)', { places: [], eats: [], others: [] }); assert.ok(a.cheap && !a.price); assert.ok(b.cheap && b.price === 9000); });
+test('우리 집 기준으로 고른 값에서 바로 한마디가 나온다', () => { for (const who in WHO) if (!WHO[who].skip?.includes('cost')) for (let v = 5000; v <= 70000; v += 500) { const p = v / lineOf(who); if (p >= .4 && p <= 4) { assert.equal(lineOf(who, p), v); assert.ok(meal({ price: v }, who, p).includes('cost'), `${who} ${v}`); assert.ok(!meal({ price: v - 500 }, who, p).includes('cost')); } } });
+test('이름 앞에 적힌 싸다는 말도 읽는다', () => { const e = [{ n: '우진해장국', r: '우진해장국' }]; assert.ok(readPlan('점심: 가성비 좋은 우진해장국', { places: [], eats: e, others: [] })[0].cheap); });

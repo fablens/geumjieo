@@ -47,7 +47,7 @@ if ($('meal')) {
       $('bite').textContent = `"${!m.price ? '얼마짜리냐' : top ? say(top, w) : c.group === '부모님' ? GOOD[m.price < 8000 ? 1 : 0] : c.praise}"`;
       $('bitewhy').textContent = !m.price ? '1인 가격을 밀어서 맞춰 보세요.' : c.skip?.includes('cost') ? `${josa(c.name, '은', '는')} 값으로 한마디 하지 않는다고 봤어요. 아래에서 음식과 자리를 골라 보세요.` : now.includes('cost') || now.includes('water') ? `${josa(c.name, '은', '는')} 1인 ${won(line)}원부터 한마디 하신다고 봤어요.${p !== 1 ? ' 우리 집 기준이에요.' : ''}`.replace('하신다고', c.group === '부모님' ? '하신다고' : '한다고') : s.helps.paid && m.price >= line ? '먼저 계산해 두셔서 값을 못 보셨어요.' : `아직 괜찮아요. ${won(line - m.price)}원 더 비싸지면 한마디 나와요.`;
       $('mine').hidden = !!c.skip?.includes('cost') || !m.price; $('mine').textContent = p !== 1 && Math.abs(m.price - line) < 250 ? '처음 기준으로 되돌리기' : '우리 집은 이 값부터예요';
-      const over = COST.filter(v => v >= line).length; $('many').textContent = c.skip?.includes('cost') ? `AI가 값을 적은 식당은 ${COST.length}곳이에요.` : `AI가 값을 적은 식당 ${COST.length}곳 중 ${over}곳이 ${josa(c.name, '이', '가')} 한마디 할 값이에요.`; $('bars').querySelectorAll('i').forEach(b => { b.classList.toggle('hot', !c.skip?.includes('cost') && Number(b.dataset.from) + 4999 >= line); b.classList.toggle('now', Math.floor((Math.min(69999, Math.max(5000, m.price)) - 5000) / 5000) * 5000 + 5000 === Number(b.dataset.from)); });
+      const over = COST.filter(v => v >= line).length; $('many').textContent = c.skip?.includes('cost') ? `${$('many').dataset.town}AI가 값을 적은 식당은 ${COST.length}곳이에요.` : `${$('many').dataset.town}AI가 값을 적은 식당 ${COST.length}곳 중 ${over}곳이 ${josa(c.name, '이', '가')} 한마디 할 값이에요.`; $('bars').querySelectorAll('i').forEach(b => { b.classList.toggle('hot', !c.skip?.includes('cost') && Number(b.dataset.from) + 4999 >= line); b.classList.toggle('now', Math.floor((Math.min(69999, Math.max(5000, m.price)) - 5000) / 5000) * 5000 + 5000 === Number(b.dataset.from)); });
       $('faces').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.face === w)); bill(m.price, $('bite').textContent);
     }
     table.w = now; table.m = { n: ($('eat').value === '' ? $('eatname').value.trim() : $('eat').selectedOptions[0].dataset.n).slice(0, 30), p: m.price };
@@ -98,7 +98,7 @@ if ($('meal')) {
     $('mine').addEventListener('click', () => {
       quit(); const w = who(), all = store.get('purse') || {}, base = lineOf(w), v = Number($('price').value) || 0, back = purse() !== 1 && Math.abs(v - lineOf(w, purse())) < 250;
       if (back) delete all[w]; else all[w] = Math.min(4, Math.max(.4, v / base)); store.set('purse', all); show(); const now = lineOf(w, purse());
-      $('mineok').textContent = back ? `처음 기준 ${won(base)}원으로 돌아왔어요.` : `${won(now)}원으로 기억했어요. AI가 값을 적은 식당 ${COST.length}곳 중 ${COST.filter(x => x >= now).length}곳이 걸려요.${Math.abs(now - v) > 250 ? ' 여기까지만 바꿀 수 있어요.' : ''}`;
+      $('mineok').textContent = back ? `처음 기준 ${won(base)}원으로 돌아왔어요.` : `${won(now)}원으로 기억했어요. ${$('many').dataset.town}AI가 값을 적은 식당 ${COST.length}곳 중 ${COST.filter(x => x >= now).length}곳이 걸려요.${Math.abs(now - v) > 250 ? ' 여기까지만 바꿀 수 있어요.' : ''}`;
     });
     // 처음 열면 값이 저절로 올라가다가 첫마디가 나오는 데서 멈춘다. 손을 대면 바로 그만둔다.
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !location.hash) { const t0 = performance.now(), goal = Math.max(8000, Math.min(60000, lineOf(who(), purse()))); set(6000); const run = t => { const k = Math.min(1, Math.max(0, (t - t0 - 500) / 1700)); set(Math.round((6000 + (goal - 6000) * k) / 500) * 500); if (k < 1 && demo !== -1) demo = requestAnimationFrame(run); }; demo = requestAnimationFrame(run); ['pointerdown', 'keydown'].forEach(n => document.addEventListener(n, quit, { once: true })); }
@@ -263,11 +263,11 @@ if ($('signbox')) {
 }
 if ($('board')) {
   const d = fromHash() || { n: '우리 여행', c: 'plain', f: [], w: ['far', 'sit', 'cold', 'wc'], r: [], a: '', k: '' }, onlyMeal = d.at === 'meal', key = 'day2:' + (d.p || '') + (d.d || '') + d.c + (onlyMeal ? `${d.n}${d.t || ''}` : ''), c = Object.assign({ log: [], good: [0, 0, 0], at: onlyMeal ? 'meal' : 'go' }, store.get(key)), by = d.a || WHO[d.c].by, all = [...new Set([...d.w.filter(w => !WORDS[w].meal), 'far', 'sit', 'cold', 'only'])], eat = [...new Set([...d.w.filter(w => WORDS[w].meal), 'cost', 'water', 'salty', 'taste', 'wait'])].filter(w => !(WHO[d.c].skip || []).includes(w)), q = w => say(w, d.c);
-  $('dt').textContent = `${d.n} 벌점판`;
+  $('dt').textContent = `${d.n} ${onlyMeal ? '식사 평가' : '벌점판'}`;
   const keep = () => { store.set(key, c); const v = rated(), n = d.m?.n; if (n) { const b = store.get('book') || {}; if (v) b[n] = { v, p: d.m.p, t: new Date().toISOString() }; else delete b[n]; store.set('book', b); } }, n = w => c.log.filter(x => x.w === w).length, total = () => c.log.length, fee = () => Math.max(0, Number($('fee').value) || 0);
   const mark = () => {
     if (!d.f.length && !d.m?.p) { $('mark').hidden = true; return; }
-    if (!c.done) { $('hit').textContent = '여행이 끝나면 채점하세요'; $('miss').textContent = d.f.length ? `예보는 ${d.f.length}마디였어요. 말과 구간이 모두 맞으면 적중으로 세요.` : '예보는 조용한 밥상이었어요.'; $('grade').textContent = '여행 끝, 예보 채점하기'; return; }
+    if (!c.done) { $('hit').textContent = onlyMeal ? '다 드셨으면 채점하세요' : '여행이 끝나면 채점하세요'; $('miss').textContent = d.f.length ? `예보는 ${d.f.length}마디였어요. 말과 구간이 모두 맞으면 적중으로 세요.` : '예보는 조용한 밥상이었어요.'; $('grade').textContent = onlyMeal ? '다 먹었어요, 예보 채점하기' : '여행 끝, 예보 채점하기'; return; }
     const r = score(d.f, c.log, c.before), t = r.next;
     $('hit').textContent = d.f.length ? `예보 ${d.f.length}마디 중 ${r.hit.length}마디가 맞았어요` : r.extra ? '조용할 거라는 예보가 빗나갔어요' : '조용할 거라는 예보가 맞았어요';
     $('miss').textContent = [r.miss.length ? `빗나간 말은 ${[...new Set(r.miss)].map(w => `"${q(w)}"`).join(', ')}예요.` : '빗나간 말이 없어요.', r.extra ? `예보에 없던 말도 ${r.extra}번 나왔어요.` : '', !d.f.some(x => x[1] <= 100) ? '' : t > c.before ? '예보보다 더 힘들어하셔서 다음에는 걷는 부담을 더 크게 볼게요.' : t < c.before ? '예보보다 잘 걸으셔서 다음에는 걷는 부담을 더 작게 볼게요.' : '다음 예보도 같은 기준으로 볼게요.'].filter(Boolean).join(' ');
@@ -286,7 +286,7 @@ if ($('board')) {
   };
   const rated = () => verdict(c.good.reduce((a, b) => a + b, 0), c.log.filter(x => x.s === 'meal').length);
   const show = () => {
-    $('leg').innerHTML = Object.entries(LEG).map(([k, t]) => `<button type="button" data-leg="${k}" aria-pressed="${c.at === k}">${t}</button>`).join('');
+    $('leg').hidden = onlyMeal; $('tohome').hidden = !c.done; if (onlyMeal) $('dayhow').textContent = '드시면서 나온 말을 누르세요. 껐다 켜도 이 기기에 남아 있어요.'; $('leg').innerHTML = Object.entries(LEG).map(([k, t]) => `<button type="button" data-leg="${k}" aria-pressed="${c.at === k}">${t}</button>`).join('');
     const food = c.at === 'meal';
     $('board').innerHTML = (food ? GOOD.map((t, i) => `<li><button type="button" class="good" data-good="${i}"><span>"${t}"</span><b>${c.good[i]}</b></button><button type="button" class="minus" data-less="${i}" aria-label="${t} 하나 빼기">빼기</button></li>`).join('') : '') + (food ? eat : all).map(w => `<li><button type="button" data-w="${w}"><span>"${esc(q(w))}"</span><b>${n(w)}</b></button><button type="button" class="minus" data-m="${w}" aria-label="${esc(q(w))} 하나 빼기">빼기</button></li>`).join('');
     $('tot').textContent = total() ? `지금까지 ${total()}번, 모인 벌금은 ${won(total() * fee())}원이에요` : '아직 한 번도 안 나왔어요'; const v = rated(); $('eatmark').textContent = food || v ? `${d.m?.n || '오늘 밥집'}: ${v || '들은 말을 눌러서 평가해 주세요'}` : ''; mark();

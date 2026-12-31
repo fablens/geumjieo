@@ -99,6 +99,15 @@ export function quieter(p, all, o, max = 3) {
 export const KINDS = [['rice', '밥, 한정식'], ['soup', '국밥, 찌개, 탕'], ['meat', '고기구이'], ['sea', '회, 해물'], ['noodle', '국수, 냉면'], ['west', '파스타, 외국 음식']];
 export const HELPS = [['paid', '먼저 계산해 두기'], ['booked', '예약해 두기'], ['chair', '의자 자리 부탁하기']];
 export const PRICE = 15000;
+// 같은 돈이면 집에서 무엇을 몇 번 먹나. 장바구니 값(data/prices.json)으로 한 사람 몫을 셈하고, 낼 수 있는 것 중 가장 좋은 상을 고른다.
+export function atHome(price, n, v) {
+  const rice = ['쌀', 100, 'g', v.rice / 200], egg = v.eggs / 30, all = [['한우 등심', ['한우 등심', 200, 'g', v.beef * 2]], ['삼겹살', ['삼겹살', 200, 'g', v.pork * 2]], ['계란밥', ['계란', 2, '개', egg * 2]]].map(([name, main]) => ({ name, parts: [main, rice], one: Math.round(main[3] + rice[3]) }));
+  const d = all.find(x => x.one <= price); if (!d) return null;
+  const rows = d.parts.map(([t, k, u, w]) => [`${t} ${won(k * n)}${u}`, Math.round(w) * n]), sum = rows.reduce((a, x) => a + x[1], 0);
+  return { name: d.name, times: Math.floor(price / d.one), rows, sum, out: price * n, left: price * n - sum };
+}
+// 서울 식당 평균값 사이에서 이 값이 어디쯤인지
+export const between = (price, list) => ({ over: list.filter(x => x[1] <= price).at(-1), under: list.find(x => x[1] > price) });
 export const GOOD = ['여기는 또 오자', '양도 많고 좋네', '반찬이 잘 나온다'];
 export function meal({ price = 0, kind = 'rice', wait = 0, floor = false, tired = 0, paid, booked, chair }, who = 'plain', purse = 1) {
   const c = WHO[who], line = PRICE * (c.purse || 1) * c.hold * purse, w = booked ? 0 : wait, out = [];

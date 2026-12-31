@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFile } from 'node:fs/promises';
-import { walk, round, suggest, quieter, score, typeOf, WHO, QUIZ, pack, unpack, josa, meal, verdict, readPlan, dayPlan, askBack, bare } from '../src/core.mjs';
+import { walk, round, suggest, quieter, score, typeOf, WHO, QUIZ, pack, unpack, josa, meal, verdict, readPlan, dayPlan, askBack, bare, atHome, between } from '../src/core.mjs';
 const P = JSON.parse(await readFile('data/places.json', 'utf8')).map(p => ({ ...round(p), models: 5 })), s = P.find(p => p.id === 'seongsan');
 test('무릎이 안 좋으면 예보가 줄지 않는다', () => { for (const p of P) assert.ok(walk(p, { month: 3, who: 'knee' }).length >= walk(p, { month: 3, who: 'fast' }).length, p.id); });
 test('권한 쉬는 곳은 예보를 늘리지 않는다', () => { for (const p of P) for (const who in WHO) { const o = { month: 3, who }; assert.ok(walk(p, { ...o, rests: suggest(p, o) }).length <= walk(p, o).length, p.id); } });
@@ -24,3 +24,7 @@ const D = { places: P.map(p => ({ ...p, as: [bare(p.name)] })), eats: [{ n: '해
 test('일정을 차례대로 읽고 식당 이름 속 지명은 장소로 세지 않는다', () => { const r = readPlan('1일차\n- **성산일출봉** 오르기(계단 많음)\n점심: 해운대암소갈비집 2인 60,000원\n2일차\n우도 구경\n저녁: 근처 국밥집', D); assert.deepEqual(r.map(x => [x.t, x.day]), [['walk', 1], ['meal', 1], ['none', 2], ['meal', 2]]); assert.equal(r[0].climb, true); assert.equal(r[1].price, 30000); assert.equal(r[3].kind, 'soup'); });
 test('일정에 빠진 것만 되묻는다', () => { const k = askBack(readPlan('성산일출봉\n점심: 1인 12,000원 백반\n저녁: 횟집', D)); assert.deepEqual(k.up, ['성산일출봉']); assert.equal(k.won.length, 1); });
 test('피로는 날이 바뀌면 사라진다', () => { const g = dayPlan(readPlan('1일차\n순천만 습지\n점심: 백반\n2일차\n점심: 비빔밥', D), { month: 1, who: 'plain' }); assert.ok(g[1].m.tired > 0); assert.equal(g[2].m.tired, 0); });
+const V = JSON.parse(await readFile('data/prices.json', 'utf8'));
+test('집밥 영수증은 더하면 맞아떨어진다', () => { for (let p = 1000; p <= 70000; p += 500) for (const n of [1, 4, 9]) { const h = atHome(p, n, V); assert.equal(h.sum, h.rows.reduce((a, x) => a + x[1], 0)); assert.equal(h.out, h.sum + h.left); assert.ok(h.left >= -n && h.times >= 1, `${p} ${n}`); } assert.equal(atHome(500, 4, V), null); });
+test('비쌀수록 집밥 상도 좋아진다', () => assert.deepEqual([5000, 20000, 40000].map(p => atHome(p, 4, V).name), ['계란밥', '삼겹살', '한우 등심']));
+test('식당 평균값 사이를 찾는다', () => { assert.equal(between(15000, V.out.list).over[0], '냉면'); assert.equal(between(15000, V.out.list).under[0], '삼계탕'); assert.equal(between(90000, V.out.list).under, undefined); assert.equal(between(1000, V.out.list).over, undefined); });

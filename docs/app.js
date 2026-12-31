@@ -1,5 +1,5 @@
 import { loadInto } from './load.mjs';
-import { lineOf, table2, walk, suggest, scene, plan, reason, tipOf, quieter, meal, mealWhy, verdict, GOOD, PRICE, place, stairAt, minutes, won, WORDS, WHO, isWho, say, QUIZ, typeOf, LEG, leg, score, josa, esc, pack, unpack, readPlan, dayPlan, askBack } from './core.mjs';
+import { atHome, between, lineOf, table2, walk, suggest, scene, plan, reason, tipOf, quieter, meal, mealWhy, verdict, GOOD, PRICE, place, stairAt, minutes, won, WORDS, WHO, isWho, say, QUIZ, typeOf, LEG, leg, score, josa, esc, pack, unpack, readPlan, dayPlan, askBack } from './core.mjs';
 const $ = i => document.getElementById(i), root = document.documentElement.dataset.root;
 const store = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* 저장이 막힌 브라우저에서도 화면은 그대로 쓴다 */ } } };
 const copy = async (text, note) => { try { await navigator.clipboard.writeText(text); note.textContent = '복사했어요. 가족 단톡방에 붙여 넣으세요.'; } catch { note.textContent = '복사가 막혀 있어요. 아래 글을 길게 눌러 복사하세요.'; const p = document.createElement('p'); p.className = 'raw'; p.textContent = text; note.after(p); } };
@@ -18,10 +18,25 @@ const voice = {
 };
 const link = (path, data) => new URL(root + path, location.href).href.replace(/index\.html$/, '') + '#' + pack(data);
 
+// 영수증 그림. 서버 없이 이 화면에서 그리고, 식당 이름은 넣지 않는다.
+const slip = async ({ h, price, bite, heads }) => {
+  const head = '"Do Hyeon","Apple SD Gothic Neo","Malgun Gothic",sans-serif', body = '"Gowun Dodum","Apple SD Gothic Neo","Malgun Gothic",sans-serif'; await Promise.race([Promise.all([document.fonts.load(`60px ${head}`, '이 돈이면 집에서 먹지'), document.fonts.load(`40px ${body}`, '삼겹살 원')]), new Promise(r => setTimeout(r, 1500))]).catch(() => {});
+  const W = 1080, H = 1350, e = document.createElement('canvas'), c = e.getContext('2d'); e.width = W; e.height = H; c.fillStyle = '#c2185b'; c.fillRect(0, 0, W, H);
+  const L = 110, R = W - 110, put = (t, x, y, px, f, col, al = 'left', max = R - L - 120) => { c.textAlign = al; c.fillStyle = col; do c.font = `${px}px ${f}`; while (c.measureText(t).width > max && (px -= 2) > 20); c.fillText(t, x, y); };
+  c.fillStyle = '#fff'; c.beginPath(); c.moveTo(L, 90); c.lineTo(R, 90); c.lineTo(R, 1240); for (let i = 0; i < 20; i++) c.lineTo(R - (i + .5) * (R - L) / 20, i % 2 ? 1240 : 1212); c.lineTo(L, 1240); c.closePath(); c.fill();
+  const l = L + 60, r = R - 60, rule = y => { c.strokeStyle = '#2b1019'; c.lineWidth = 3; c.setLineDash([12, 10]); c.beginPath(); c.moveTo(l, y); c.lineTo(r, y); c.stroke(); c.setLineDash([]); }, row = (a, b, y, px = 42, f = body, col = '#2b1019') => { put(b, r, y, px, f, col, 'right', 360); put(a, l, y, px, f, col, 'left', 390); };
+  put('집밥 영수증', W / 2, 190, 64, head, '#2b1019', 'center'); put(`오늘 밥값, 1인 ${won(price)}원`, W / 2, 250, 38, body, '#74525f', 'center'); rule(296);
+  row(`밖에서 ${heads}명`, `${won(h.out)}원`, 372, 50, head); h.rows.forEach(([t, w], i) => row(`집에서 ${t}`, `${won(w)}원`, 452 + i * 66)); rule(560);
+  row('남는 돈', `${won(h.left)}원`, 650, 66, head, '#b01350'); put(`이 돈이면 집에서 ${h.name} ${h.times}번`, W / 2, 740, 46, head, '#2b1019', 'center'); rule(790);
+  c.fillStyle = '#ffd83d'; c.fillRect(l, 830, r - l, 210); put(bite, W / 2, 958, 84, head, '#2b1019', 'center', r - l - 60);
+  put('설거지는 별도입니다', W / 2, 1100, 36, body, '#74525f', 'center'); put('fablens.github.io/geumjieo', W / 2, 1160, 34, body, '#74525f', 'center');
+  return new Promise((ok, no) => e.toBlob(b => b ? ok(b) : no(new Error('blob')), 'image/png'));
+};
 // 식사 예보. 길 예보 쪽에서도, 식사만 보는 쪽에서도 같은 자리를 쓴다.
 const table = { w: [], m: null };
 if ($('meal')) {
   const L = JSON.parse($('eats').textContent), s = { helps: {}, tired: 0, n: '' }, who = () => $('who').value, purse = () => { const v = Number((store.get('purse') || {})[who()]); return v >= .4 && v <= 4 ? v : 1; };
+  const COST = $('costs') ? JSON.parse($('costs').textContent) : [];
   const show = () => {
     const w = who(), c = WHO[w], m = { price: Math.max(0, Number($('price').value) || 0), kind: $('kind').value, wait: Number($('wait').value), floor: $('floor').checked, tired: s.tired }, p = purse(), now = meal({ ...m, ...s.helps }, w, p), base = meal(m, w, p);
     const top = ['water', 'cost', ...now].find(x => now.includes(x)), line = lineOf(w, p);
@@ -29,7 +44,8 @@ if ($('meal')) {
       $('dish').innerHTML = table2(m.price, now, w); $('cash').value = Math.min(70000, m.price); $('cashnow').textContent = m.price ? `${won(m.price)}원` : '값 없음';
       $('bite').textContent = `"${!m.price ? '얼마짜리냐' : top ? say(top, w) : c.group === '부모님' ? GOOD[m.price < 8000 ? 1 : 0] : c.praise}"`;
       $('bitewhy').textContent = !m.price ? '1인 가격을 밀어서 맞춰 보세요.' : c.skip?.includes('cost') ? `${josa(c.name, '은', '는')} 값으로 한마디 하지 않는다고 봤어요. 아래에서 음식과 자리를 골라 보세요.` : now.includes('cost') || now.includes('water') ? `${josa(c.name, '은', '는')} 1인 ${won(line)}원부터 한마디 하신다고 봤어요.${p !== 1 ? ' 지난번 채점을 반영했어요.' : ''}`.replace('하신다고', c.group === '부모님' ? '하신다고' : '한다고') : s.helps.paid && m.price >= line ? '먼저 계산해 두셔서 값을 못 보셨어요.' : `아직 괜찮아요. ${won(line - m.price)}원 더 비싸지면 한마디 나와요.`;
-      $('faces').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.face === w));
+      const over = COST.filter(v => v >= line).length; $('many').textContent = c.skip?.includes('cost') ? `AI가 값을 적은 식당은 ${COST.length}곳이에요.` : `AI가 값을 적은 식당 ${COST.length}곳 중 ${over}곳이 ${josa(c.name, '이', '가')} 한마디 할 값이에요.`; $('bars').querySelectorAll('i').forEach(b => { b.classList.toggle('hot', !c.skip?.includes('cost') && Number(b.dataset.from) + 4999 >= line); b.classList.toggle('now', Math.floor((Math.min(69999, Math.max(5000, m.price)) - 5000) / 5000) * 5000 + 5000 === Number(b.dataset.from)); });
+      $('faces').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.face === w)); bill(m.price, $('bite').textContent);
     }
     table.w = now; table.m = { n: ($('eat').value === '' ? $('eatname').value.trim() : $('eat').selectedOptions[0].dataset.n).slice(0, 30), p: m.price };
     $('helps').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', !!s.helps[b.dataset.help]));
@@ -37,6 +53,26 @@ if ($('meal')) {
     $('mealdiff').textContent = now.length < base.length ? `미리 해 둔 일 덕분에 ${base.length}마디가 ${now.length}마디로 줄었어요.` : p !== 1 && !c.skip?.includes('cost') ? `지난번 식사 채점을 반영해서 1인 ${won(Math.round(PRICE * p * (c.purse || 1) * c.hold / 100) * 100)}원부터 비싸다고 보고 있어요.` : '';
     $('mealsay').innerHTML = now.map(x => `<li><b class="say">"${esc(say(x, w))}"</b>${c.real[x] ? `<p>속뜻은 "${esc(c.real[x])}"예요.</p>` : ''}<p>${esc(mealWhy(x, m, w, p))}</p><p class="do">${esc(tipOf(x, w))}</p></li>`).join('') || `<li><b class="say">"${c.group === '부모님' ? GOOD[0] : c.praise}"</b><p>값과 음식, 자리가 모두 무난해요.</p></li>`;
   };
+  // 같은 돈이면 집에서: 식당 값과 장바구니 값을 한 장짜리 영수증으로 견준다.
+  const V = $('cart') && JSON.parse($('cart').textContent); let heads = Math.min(9, Math.max(1, Number(store.get('heads')) || 4)), last = null;
+  const bill = (price, bite) => {
+    if (!V) return; const h = atHome(price, heads, V), b = between(price, V.out.list), one = x => `${x[0]}(${won(x[1])}원)`; last = { h, price, bite };
+    $('billhead').textContent = h ? `이 돈이면 집에서 ${h.name} ${h.times}번` : '이 돈이면 나가서 드세요'; $('heads').textContent = `${heads}명`;
+    $('billavg').textContent = !price ? '1인 가격을 넣으면 집에서 먹는 값과 견줘 드려요.' : `서울 식당 평균값으로 보면 ${[b.over && `${one(b.over)}보다 비싸`, b.under && `${one(b.under)}보다 싸`].filter(Boolean).join('고 ')}요.`;
+    $('slipout').textContent = `밖에서 ${heads}명`; $('slipsum').textContent = `${won(price * heads)}원`; $('sliprows').innerHTML = (h?.rows || []).map(([t, w]) => `<li><span>집에서 ${t}</span><b>${won(w)}원</b></li>`).join('');
+    $('slipleft').textContent = `${won(h?.left || 0)}원`; $('slipsay').textContent = bite; $('less').disabled = heads < 2; $('more').disabled = heads > 8; $('billsend').disabled = !h;
+  };
+  if (V) {
+    const turn = n => { heads += n; store.set('heads', heads); show(); }; $('less').addEventListener('click', () => turn(-1)); $('more').addEventListener('click', () => turn(1));
+    $('billsend').addEventListener('click', async () => {
+      const { h, price, bite } = last, say = `1인 ${won(price)}원, ${heads}명이면 ${won(h.out)}원. 이 돈이면 집에서 ${h.name} ${h.times}번.`, url = new URL(root + 'meal/', location.href).href.replace(/index\.html$/, '');
+      try {
+        const blob = await slip({ h, price, bite, heads }), file = new File([blob], '집밥 영수증.png', { type: 'image/png' });
+        if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], text: `${say}\n${url}` }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); $('billok').textContent = '영수증 그림을 받았어요. 가족 단톡방에 올려 보세요.';
+      } catch { copy(`${say}\n${url}`, $('billok')); }
+    });
+  }
   const pick = () => {
     const e = L[$('eat').value]; $('own').hidden = !!e;
     if (e) { $('kind').value = e.k; $('price').value = e.p[0] || ''; }
@@ -86,7 +122,7 @@ if ($('pic')) {
     else if (here) { big(say(e.w, who())); $('why').textContent = [place(P, e.u) + '.', c.wheels && (e.w === 'sit' || e.w === 'far') ? '내가 하면 안 되는 말이에요.' : '', real ? `속뜻은 "${real}"예요.` : '', stairAt(P, e.u) ? (c.wheels ? '여기서 계단이 시작돼서 그림은 멈춰요. 계단 없는 길을 먼저 알아보세요.' : '여기서 계단이 시작돼요.') : '', left && !(c.wheels && stairAt(P, e.u)) ? `${won(left)}m 남았어요.` : ''].filter(Boolean).join(' '); }
     else if (Math.abs(s.u - .5) < .05) { big('여기까지 왔네'); $('why').textContent = `${P.goal}에 도착했어요. 이제 돌아가는 길 ${won(left)}m가 남았어요.`; }
     else { big('…'); $('why').textContent = `조용히 걷고 계세요. ${won(left)}m 남았어요.`; }
-    $('walk').value = Math.round(s.u * 100); $('walk').setAttribute('aria-valuetext', `${won(P.meters - left)}m 걸음`);
+    $('walk').value = Math.round(s.u * 100); $('walk').setAttribute('aria-valuetext', `${won(Math.round(s.u * P.meters / 10) * 10)}m 걸음`);
   };
   const list = () => {
     const o = opt(), pl = plan(P, o), base = walk(P, { ...o, rests: [] }).length, now = ev.length;

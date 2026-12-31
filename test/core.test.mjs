@@ -1,15 +1,16 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFile } from 'node:fs/promises';
-import { walk, round, suggest, score, typeOf, WHO, QUIZ, pack, unpack, josa } from '../src/core.mjs';
+import { walk, round, suggest, quieter, score, typeOf, WHO, QUIZ, pack, unpack, josa } from '../src/core.mjs';
 const P = JSON.parse(await readFile('data/places.json', 'utf8')).map(p => ({ ...round(p), models: 5 })), s = P.find(p => p.id === 'seongsan');
 test('무릎이 안 좋으면 예보가 줄지 않는다', () => { for (const p of P) assert.ok(walk(p, { month: 3, who: 'knee' }).length >= walk(p, { month: 3, who: 'fast' }).length, p.id); });
 test('권한 쉬는 곳은 예보를 늘리지 않는다', () => { for (const p of P) for (const who in WHO) { const o = { month: 3, who }; assert.ok(walk(p, { ...o, rests: suggest(p, o) }).length <= walk(p, o).length, p.id); } });
 test('기온에 따라 첫마디가 바뀐다', () => { const g = P.find(p => p.id === 'gyeongbok'); assert.equal(walk(g, { month: 0 })[0].w, 'cold'); assert.equal(walk(g, { month: 7 })[0].w, 'hot'); });
 test('성산일출봉은 계단 말이 나온다', () => assert.ok(walk(s, { month: 3 }).some(e => e.w === 'sit')));
 test('서약서 주소를 되돌려 읽는다', () => { const d = { n: '남이섬', a: '엄마, 아빠', w: ['far'] }; assert.deepEqual(unpack(pack(d)), d); });
-test('조사', () => { assert.equal(josa('남이섬', '을', '를'), '남이섬을'); assert.equal(josa('해운대', '을', '를'), '해운대를'); });
+test('조사', () => { assert.equal(josa('남이섬', '을', '를'), '남이섬을'); assert.equal(josa('해운대', '을', '를'), '해운대를'); assert.equal(josa('감천문화마을', '으로', '로'), '감천문화마을로'); assert.equal(josa('대릉원', '으로', '로'), '대릉원으로'); });
 test('왕복은 거리가 두 배고 높이가 대칭이다', () => { for (const p of P) { assert.equal(p.meters, p.oneway * 2); assert.equal(p.profile[0], p.profile.at(-1)); } });
 test('유형마다 예보가 다르다', () => { const n = Object.keys(WHO).map(who => walk(s, { month: 3, who }).map(e => e.w + e.u).join()); assert.equal(new Set(n).size, n.length); });
 test('직진형은 두 번째 쉼부터 한 소리 한다', () => assert.equal(walk(s, { month: 3, who: 'fast', rests: [.2, .7] }).filter(e => e.w === 'again').length, 1));
 test('휠체어는 지도에 계단이 있으면 반드시 알린다', () => { for (const p of P) if (p.stairs.some(x => (x[1] - x[0]) * p.meters >= 3)) assert.ok(walk(p, { month: 3, who: 'wheel' }).some(e => e.w === 'sit'), p.id); });
 test('질문 답으로 유형을 고른다', () => { assert.equal(typeOf(['fine', 'fast', 'fast']), 'fast'); assert.equal(typeOf(['fine', 'fast', 'knee']), 'fine'); for (const [, o] of QUIZ) assert.deepEqual(o.map(x => x[0]).sort(), ['fast', 'fine', 'knee', 'plain']); });
 test('예보 채점은 말과 구간이 맞아야 적중이다', () => { const r = score([['far', 20], ['far', 80], ['cold', 0]], [{ w: 'far', s: 'go' }, { w: 'far', s: 'go' }, { w: 'cold', s: 'go' }]); assert.deepEqual(r.hit, ['far', 'cold']); assert.equal(r.extra, 1); assert.equal(r.next, 1); assert.ok(score([['far', 20]], [], 1).next < 1); });
+test('더 조용한 곳은 정말 말이 더 적다', () => { for (const who of ['plain', 'knee', 'kid']) for (const p of P) { const o = { month: 3, who }, q = quieter(p, P, o); for (const x of q.list) assert.ok(walk(x.p, o).length < walk(p, o).length); } });

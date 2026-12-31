@@ -1,4 +1,4 @@
-import { walk, suggest, scene, plan, reason, tipOf, place, stairAt, minutes, won, WORDS, WHO, isWho, say, QUIZ, typeOf, LEG, leg, score, josa, esc, pack, unpack } from './core.mjs';
+import { walk, suggest, scene, plan, reason, tipOf, quieter, place, stairAt, minutes, won, WORDS, WHO, isWho, say, QUIZ, typeOf, LEG, leg, score, josa, esc, pack, unpack } from './core.mjs';
 const $ = i => document.getElementById(i), root = document.documentElement.dataset.root;
 const store = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* 저장이 막힌 브라우저에서도 화면은 그대로 쓴다 */ } } };
 const copy = async (text, note) => { try { await navigator.clipboard.writeText(text); note.textContent = '복사했어요. 가족 단톡방에 붙여 넣으세요.'; } catch { note.textContent = '복사가 막혀 있어요. 아래 글을 길게 눌러 복사하세요.'; const p = document.createElement('p'); p.className = 'raw'; p.textContent = text; note.after(p); } };
@@ -47,7 +47,7 @@ if ($('pic')) {
     $('diff').textContent = s.rests.length ? (now < base ? `쉬는 곳을 정해서 ${base}마디가 ${now}마디로 줄었어요. 쉬는 곳은 ${s.rests.map(u => place(P, u)).join(', ')}이에요.` : `쉬는 곳을 정했지만 아직 ${now}마디예요. 자리를 옮겨 보세요.`) : (ev.some(e => e.w === 'far' || e.w === 'sit') && !WHO[o.who].wheels ? '쉬는 곳을 정하면 줄일 수 있어요.' : '');
     $('list').innerHTML = pl.map(x => `<li><a class="say"${ALL ? '' : ` href="${root}word/${x.w}/"`}>"${esc(say(x.w, o.who))}"</a>${x.n > 1 ? `<b class="n">${x.n}번</b>` : ''}${c.real[x.w] ? `<p>속뜻은 "${esc(c.real[x.w])}"예요.</p>` : ''}<p>${esc(reason(P, x.w, x.at, o.month, o.who))}</p><p class="do">${esc(tipOf(x.w, o.who))}</p></li>`).join('') || `<li><span class="say">"${esc(c.praise)}"</span><p>${c.wheels ? '자료에 빠진 계단이 있을 수 있으니 가기 전에 전화로 확인하세요.' : '걱정되는 말이 없어요.'}</p></li>`;
     $('rest').textContent = s.rests.length ? '쉬는 곳 지우기' : '쉬는 곳 정해 주기';
-    $('time').textContent = `쉬지 않고 걸으면 ${minutes(P, o.who)}분쯤 걸려요.`; $('rest').hidden = !!c.wheels; voices();
+    $('time').textContent = `쉬지 않고 걸으면 ${minutes(P, o.who)}분쯤 걸려요.`; $('rest').hidden = !!c.wheels; voices(); calm();
   };
   const calc = () => { ev = walk(P, opt()); s.said = -1; speak(); list(); draw(); };
   // 휠체어 그림은 지도에 표시된 첫 계단 앞에서 멈춘다.
@@ -55,6 +55,23 @@ if ($('pic')) {
   const step = n => { s.u = Math.min(end(), Math.max(0, s.u + n)); speak(); draw(); if (s.u >= end()) stop(); };
   const stop = () => { clearInterval(timer); timer = 0; $('go').textContent = s.u >= end() ? '처음부터 다시 걷기' : '꾹 눌러 함께 걷기'; };
   const start = () => { if (timer) return; try { voice.wake(); } catch { /* 소리 없는 브라우저 */ } if (s.u >= end()) { s.u = 0; s.said = -1; } $('go').textContent = '걷는 중이에요'; step(.005); timer = setInterval(() => step(.005), 45); };
+  // 더 조용한 곳으로 바꾸기. 다른 길 자료는 화면이 뜬 뒤에 받는다.
+  let others = ALL, waiting = null;
+  const calm = async () => {
+    const box = $('calm'), o = opt(), c = WHO[o.who]; box.closest('section').hidden = !!c.wheels; if (c.wheels) return;
+    if (!others) {
+      if (waiting) return;
+      box.innerHTML = '<p>다른 길과 견줘 보고 있어요.</p>'; const slow = setTimeout(() => { box.innerHTML = '<p>평소보다 느려요. 위 예보는 그대로 쓸 수 있어요.</p>'; }, 3000), ab = new AbortController(), cut = setTimeout(() => ab.abort(), 12000);
+      try { waiting = fetch(root + 'places.json', { signal: ab.signal }); const r = await waiting; if (!r.ok) throw new Error(r.status); others = await r.json(); }
+      catch { waiting = null; box.innerHTML = '<p>다른 길 자료를 받지 못했어요.</p><button type="button" data-retry>다시 불러오기</button>'; return; }
+      finally { clearTimeout(slow); clearTimeout(cut); }
+      return calm();
+    }
+    const q = quieter(P, others, o), m = o.month + 1;
+    if (!q.list.length) { box.innerHTML = `<p>${m}월에 ${esc(josa(c.name, '과', '와'))} 가면 길을 재 둔 곳 가운데 여기보다 말이 적은 곳이 없어요.</p>`; return; }
+    box.innerHTML = `<p>${m}월에 쉬지 않고 다녀오면 ${esc(josa(P.name, '은', '는'))} ${q.now}마디예요. ${q.near ? `${esc(P.region)}에서 더 적은 곳이에요.` : `${esc(P.region)}에는 더 적은 곳이 없어서 전국에서 골랐어요.`}</p><ul class="words">${q.list.map(x => `<li><b class="say">${esc(x.p.name)}</b><b class="n">${x.n ? x.n + '마디' : '조용함'}</b><p>갔다 오면 ${won(x.p.meters)}m, 오르막 ${x.p.up}m예요. <a href="${esc(x.p.link)}">AI가 ${x.p.answers}번 추천한 곳</a>이에요.</p><button type="button" data-go="${esc(x.p.id)}">${esc(josa(x.p.name, '으로', '로'))} 바꾸기</button></li>`).join('')}</ul>`;
+  };
+  $('calm').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if ('retry' in b.dataset) { calm(); return; } keep(); if (ALL) { $('place').value = b.dataset.go; $('place').dispatchEvent(new Event('change')); scrollTo(0, 0); } else location.href = `${root}place/${b.dataset.go}/?with=${who()}`; });
   // 목소리 녹음. 마이크나 받은 음성 파일 둘 다 된다.
   let rec = null;
   const voices = async () => {

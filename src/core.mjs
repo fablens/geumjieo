@@ -1,7 +1,7 @@
 // 화면과 빌드가 함께 쓰는 예보 규칙과 그림. 여기만 고치면 양쪽이 같이 바뀐다.
 export const won = n => Number(n).toLocaleString('ko-KR');
 export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-export const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1); return w + (c >= 0xAC00 && c <= 0xD7A3 ? ((c - 0xAC00) % 28 ? a : b) : b); };
+export const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1); const k = c >= 0xAC00 && c <= 0xD7A3 ? (c - 0xAC00) % 28 : 0; return w + (k && !(a === '으로' && k === 8) ? a : b); };
 // 같이 가는 사람. legs: 걸음 부담 배수, hold: 참는 정도, q: 같은 자리에서 그 사람이 하는 말, real: 그 말의 속뜻.
 // 걸음과 참는 정도는 저희가 정한 값이고, 여행 날 벌점판을 채점하면 tune으로 고쳐진다.
 export const WHO = {
@@ -80,6 +80,12 @@ export function suggest(p, o, max = 3) {
   const go = (r, from, k) => { if (!k) { const n = cost(r); if (n < best.n) best = { r, n }; return; } for (let i = from; i < 24; i++) if (i !== 12) go([...r, i / 24], i + 2, k - 1); };
   for (let k = 1; k <= max && best.n; k++) go([], 2, k);
   return best.r;
+}
+// 같은 사람, 같은 달에 말이 더 적게 나오는 곳. 가까운 지역을 먼저 권하고, 없으면 전국에서 고른다.
+export function quieter(p, all, o, max = 3) {
+  const n = x => walk(x, { ...o, rests: [] }).length, now = n(p);
+  const l = all.filter(x => x.id !== p.id).map(x => ({ p: x, n: n(x) })).filter(x => x.n < now).sort((a, b) => a.n - b.n || b.p.answers - a.p.answers), near = l.filter(x => x.p.region === p.region);
+  return { now, near: near.length > 0, list: (near.length ? near : l).slice(0, max) };
 }
 export const minutes = (p, who) => { const l = WHO[who].legs; return Math.round((p.meters / 50 + p.up / 10) * (l > 1 ? 1.3 : l < 1 ? .8 : 1)); };
 export const leg = u => u < .47 ? 'go' : u <= .53 ? 'there' : 'back';

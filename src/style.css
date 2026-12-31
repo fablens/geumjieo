@@ -66,3 +66,4 @@ textarea{font:16px/1.6 var(--body);width:100%;border-radius:10px;border:1px soli
 .step2{display:flex;align-items:center;gap:10px}.step2 button{width:52px;padding:0}.step2 b{font:400 24px var(--head);min-width:46px;text-align:center}button:disabled{opacity:.45;cursor:default}
 .sheet .line{color:#b01350}
 .bars{display:flex;align-items:flex-end;gap:3px;height:44px;padding:0 9px;margin-bottom:-18px}.bars i{flex:1;background:#ffffff4d;border-radius:3px 3px 0 0}.bars .hot{background:#ff8db8}.bars .now{background:var(--yel)}
+@media(min-width:900px){.hero{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:32px}.hero .bubble{align-self:start;min-height:0}.bill{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,480px);column-gap:56px;align-content:start}.bill>*{grid-column:1}.bill .slip{grid-column:2;grid-row:1/span 6;margin:0;width:100%;align-self:start}.bill .row{margin-top:18px}.bill .said{margin-top:14px}}

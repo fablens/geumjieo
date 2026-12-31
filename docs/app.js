@@ -32,6 +32,8 @@ const slip = async ({ h, price, bite, heads }) => {
   put('설거지는 별도입니다', W / 2, 1100, 36, body, '#74525f', 'center'); put('fablens.github.io/geumjieo', W / 2, 1160, 34, body, '#74525f', 'center');
   return new Promise((ok, no) => e.toBlob(b => b ? ok(b) : no(new Error('blob')), 'image/png'));
 };
+// 한 번 열면 여행지에서 인터넷이 끊겨도 열리게 담아 둔다.
+if (root !== undefined && 'serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register(root + 'sw.js').catch(() => { /* 막힌 브라우저에서는 평소처럼 쓴다 */ });
 // 식사 예보. 길 예보 쪽에서도, 식사만 보는 쪽에서도 같은 자리를 쓴다.
 const table = { w: [], m: null };
 if ($('meal')) {
@@ -90,6 +92,7 @@ if ($('meal')) {
     $('cash').addEventListener('input', e => { quit(); set(Number(e.target.value)); });
     $('faces').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; quit(); $('who').value = b.dataset.face; $('who').dispatchEvent(new Event('change', { bubbles: true })); show(); });
     $('tags').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; quit(); $('eat').value = ''; $('own').hidden = false; $('eatname').value = b.dataset.n; set(Number(b.dataset.cash)); });
+    $('fresh')?.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; quit(); set(Number(b.dataset.cash)); $('dish').closest('header').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); });
     // 처음 열면 값이 저절로 올라가다가 첫마디가 나오는 데서 멈춘다. 손을 대면 바로 그만둔다.
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !location.hash) { const t0 = performance.now(), goal = Math.max(8000, Math.min(60000, lineOf(who(), purse()))); set(6000); const run = t => { const k = Math.min(1, Math.max(0, (t - t0 - 500) / 1700)); set(Math.round((6000 + (goal - 6000) * k) / 500) * 500); if (k < 1 && demo !== -1) demo = requestAnimationFrame(run); }; demo = requestAnimationFrame(run); ['pointerdown', 'keydown'].forEach(n => document.addEventListener(n, quit, { once: true })); }
   }

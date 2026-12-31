@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFile } from 'node:fs/promises';
-import { walk, round, suggest, quieter, score, typeOf, WHO, QUIZ, pack, unpack, josa } from '../src/core.mjs';
+import { walk, round, suggest, quieter, score, typeOf, WHO, QUIZ, pack, unpack, josa, meal, verdict } from '../src/core.mjs';
 const P = JSON.parse(await readFile('data/places.json', 'utf8')).map(p => ({ ...round(p), models: 5 })), s = P.find(p => p.id === 'seongsan');
 test('무릎이 안 좋으면 예보가 줄지 않는다', () => { for (const p of P) assert.ok(walk(p, { month: 3, who: 'knee' }).length >= walk(p, { month: 3, who: 'fast' }).length, p.id); });
 test('권한 쉬는 곳은 예보를 늘리지 않는다', () => { for (const p of P) for (const who in WHO) { const o = { month: 3, who }; assert.ok(walk(p, { ...o, rests: suggest(p, o) }).length <= walk(p, o).length, p.id); } });
@@ -14,3 +14,9 @@ test('휠체어는 지도에 계단이 있으면 반드시 알린다', () => { f
 test('질문 답으로 유형을 고른다', () => { assert.equal(typeOf(['fine', 'fast', 'fast']), 'fast'); assert.equal(typeOf(['fine', 'fast', 'knee']), 'fine'); for (const [, o] of QUIZ) assert.deepEqual(o.map(x => x[0]).sort(), ['fast', 'fine', 'knee', 'plain']); });
 test('예보 채점은 말과 구간이 맞아야 적중이다', () => { const r = score([['far', 20], ['far', 80], ['cold', 0]], [{ w: 'far', s: 'go' }, { w: 'far', s: 'go' }, { w: 'cold', s: 'go' }]); assert.deepEqual(r.hit, ['far', 'cold']); assert.equal(r.extra, 1); assert.equal(r.next, 1); assert.ok(score([['far', 20]], [], 1).next < 1); });
 test('더 조용한 곳은 정말 말이 더 적다', () => { for (const who of ['plain', 'knee', 'kid']) for (const p of P) { const o = { month: 3, who }, q = quieter(p, P, o); for (const x of q.list) assert.ok(walk(x.p, o).length < walk(p, o).length); } });
+test('1인 가격이 기준을 넘으면 집에서 먹자고 한다', () => { assert.deepEqual(meal({ price: 14000 }), []); assert.deepEqual(meal({ price: 15000 }), ['cost']); assert.deepEqual(meal({ price: 30000 }), ['cost', 'water']); assert.deepEqual(meal({ price: 15000, paid: true }), []); });
+test('미리 한 일은 식사 예보를 늘리지 않는다', () => { for (const who in WHO) for (const price of [8000, 20000, 60000]) { const m = { price, kind: 'soup', wait: 40, floor: true, tired: 5 }; assert.ok(meal({ ...m, paid: 1, booked: 1, chair: 1 }, who).length <= meal(m, who).length); } });
+test('많이 걸은 날은 기다리면 한마디 더 나온다', () => { assert.ok(!meal({ wait: 10, tired: 1 }).includes('hungry')); assert.ok(meal({ wait: 10, tired: 5 }).includes('hungry')); });
+test('휠체어 일행의 식사에는 값 타박이 없다', () => assert.deepEqual(meal({ price: 90000, kind: 'soup', wait: 40, floor: true, tired: 9 }, 'wheel'), ['wait', 'seat']));
+test('식사 채점은 밥상 앞에서 나온 말만 맞은 것으로 센다', () => { assert.deepEqual(score([['cost', 200]], [{ w: 'cost', s: 'meal' }]).hit, ['cost']); assert.deepEqual(score([['cost', 200]], [{ w: 'cost', s: 'go' }]).hit, []); });
+test('식사 평가', () => { assert.equal(verdict(2, 0), '다시 모시고 갈 집'); assert.equal(verdict(1, 1), '한 번은 더 가 볼 집'); assert.equal(verdict(0, 2), '집밥이 이긴 집'); assert.equal(verdict(0, 0), ''); });

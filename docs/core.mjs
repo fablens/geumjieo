@@ -6,12 +6,12 @@ export const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1); const k
 // 걸음과 참는 정도는 저희가 정한 값이고, 여행 날 벌점판을 채점하면 tune으로 고쳐진다.
 export const WHO = {
   plain: { name: '솔직형 부모님', group: '부모님', legs: 1, hold: 1, line: '힘들면 힘들다고 바로 말씀하세요.', habit: '말이 나온 그 자리가 정말 힘든 자리예요. 예보한 자리보다 조금 앞에서만 쉬어도 조용해져요.', q: {}, real: {}, praise: '뭘 이런 데를 다 데려오고 그러냐', by: '엄마, 아빠', to: '큰애' },
-  fine: { name: '괜찮다형 부모님', group: '부모님', legs: 1, hold: 1.3, line: '힘들어도 괜찮다고 하세요.', habit: '참다가 말씀하셔서 첫마디가 늦게 나와요. 말이 나왔을 때는 이미 지치신 뒤니까 예보한 자리보다 일찍 쉬세요.', q: { far: '난 괜찮다, 신경 쓰지 마라', sit: '난 됐다, 너희나 얼른 보고 와라', cold: '이 정도는 하나도 안 춥다', hot: '더운 게 뭐 어떠냐, 괜찮다', wc: '화장실은 참을 만하다', only: '너희가 좋으면 됐다' }, real: { far: '아까부터 앉고 싶었다', sit: '계단은 못 올라가겠다', cold: '춥다', hot: '덥다', wc: '지금 가고 싶다', only: '난 별로다' }, praise: '난 너희 좋은 거 봤으니 됐다', by: '엄마, 아빠', to: '큰애' },
-  fast: { name: '직진형 부모님', group: '부모님', legs: .7, hold: 1, line: '앞장서서 걷고 쉬는 걸 싫어하세요.', habit: '걷는 건 문제없지만 두 번째로 쉬자고 하면 한 소리 하세요. 쉬는 곳은 한 군데만 정하세요.', q: { far: '왜 이렇게 굼뜨냐', sit: '난 먼저 올라가 있을게, 천천히 와라', cold: '추우니까 빨리 걸어라', hot: '더우니까 후딱 보고 가자', wc: '화장실은 집에서 갔다 왔어야지', only: '다 봤다, 가자' }, real: { far: '따라오는 사람이 지친 자리', sit: '여기서 일행이 갈라지는 자리' }, praise: '벌써 다 봤냐, 다음은 어디냐', by: '아빠', to: '큰애' },
-  knee: { name: '무릎 조심형 부모님', group: '부모님', legs: 1.5, hold: 1, line: '계단과 내리막을 먼저 걱정하세요.', habit: '올라갈 때보다 내려올 때가 문제예요. 내려오는 계단 앞에서는 손을 먼저 내미세요.', q: { far: '무릎이 아까부터 시큰거린다', sit: '계단이 또 있냐' }, real: {}, praise: '무릎은 아파도 오길 잘했다', by: '엄마, 아빠', to: '큰애' },
-  kid: { name: '다섯 살 아이', group: '다른 일행', legs: 1.6, hold: 1, line: '지치면 그 자리에 주저앉아요.', habit: '한 번 안으면 끝까지 안고 가야 해요. "안아 줘"가 예보된 자리 앞에서 간식을 꺼내세요.', q: { far: '얼마나 더 가야 돼?', sit: '안아 줘', cold: '손 시려', hot: '아이스크림 사 줘', wc: '나 쉬 마려워', only: '여기 재미없어', down: '무서워, 안아 줘' }, real: {}, praise: '내일 또 오면 안 돼?', by: '우리 집 막내', to: '엄마, 아빠' },
-  love: { name: '여자친구·남자친구', group: '다른 일행', legs: .9, hold: 1, line: '표정은 웃고 있지만 발은 아파요.', habit: '"거의 다 왔어"는 한 번만 쓸 수 있어요. 남은 거리를 정확히 말하고, 앉을 곳을 먼저 찾아 두세요.', q: { far: '거의 다 왔다며?', sit: '나 오늘 새 신발인데', cold: '우리 카페부터 가면 안 돼?', hot: '나 지금 땀난 거 보여?', wc: '화장실은 알아보고 온 거지?', only: '여기 누가 추천한 거야?' }, real: { far: '벌써 두 번 속았다', sit: '계단 있다고 왜 말 안 했어' }, praise: '여기 다음에 또 오자', by: '내 애인', to: '나' },
-  wheel: { name: '휠체어 타는 일행', group: '다른 일행', wheels: true, legs: 1, hold: 1, line: '여기서는 같이 가는 내가 금지어를 조심해요.', habit: '이 일행의 금지어는 옆에서 미는 사람이 하는 말이에요. 도와주겠다는 말보다 먼저 계단 없는 길을 알아 두세요.', q: { far: '금방이야, 내가 밀어 줄게', sit: '몇 칸 안 되니까 들어 줄게', cold: '조금만 참아', hot: '조금만 참아', wc: '화장실은 가서 찾아보자' }, real: {}, praise: '오늘 길 좋았다', by: '나', to: '같이 가는 사람' },
+  fine: { name: '괜찮다형 부모님', group: '부모님', legs: 1, hold: 1.3, line: '힘들어도 괜찮다고 하세요.', habit: '참다가 말씀하셔서 첫마디가 늦게 나와요. 말이 나왔을 때는 이미 지치신 뒤니까 예보한 자리보다 일찍 쉬세요.', q: { far: '난 괜찮다, 신경 쓰지 마라', sit: '난 됐다, 너희나 얼른 보고 와라', cold: '이 정도는 하나도 안 춥다', hot: '더운 게 뭐 어떠냐, 괜찮다', wc: '화장실은 참을 만하다', only: '너희가 좋으면 됐다', cost: '난 배 안 고프다, 너희나 먹어라', water: '여기는 물맛이 좋네', taste: '맛있다, 너희 많이 먹어라', salty: '간이 딱 좋네', wait: '난 안 먹어도 된다', hungry: '아무 데나 괜찮다', seat: '난 바닥이 편하다' }, real: { far: '아까부터 앉고 싶었다', sit: '계단은 못 올라가겠다', cold: '춥다', hot: '덥다', wc: '지금 가고 싶다', only: '난 별로다', cost: '비싸서 못 시키겠다', water: '음식은 별로다', taste: '한 숟갈 먹고 내려놨다', salty: '짜다', wait: '배고프다', hungry: '배고프다, 빨리 정해라', seat: '일어날 때 무릎이 아프다' }, praise: '난 너희 좋은 거 봤으니 됐다', by: '엄마, 아빠', to: '큰애' },
+  fast: { name: '직진형 부모님', group: '부모님', legs: .7, hold: 1, line: '앞장서서 걷고 쉬는 걸 싫어하세요.', habit: '걷는 건 문제없지만 두 번째로 쉬자고 하면 한 소리 하세요. 쉬는 곳은 한 군데만 정하세요.', q: { far: '왜 이렇게 굼뜨냐', sit: '난 먼저 올라가 있을게, 천천히 와라', cold: '추우니까 빨리 걸어라', hot: '더우니까 후딱 보고 가자', wc: '화장실은 집에서 갔다 왔어야지', only: '다 봤다, 가자', cost: '제일 싼 걸로 통일해라', wait: '옆집은 비었네, 거기로 가자' }, real: { far: '따라오는 사람이 지친 자리', sit: '여기서 일행이 갈라지는 자리' }, praise: '벌써 다 봤냐, 다음은 어디냐', by: '아빠', to: '큰애' },
+  knee: { name: '무릎 조심형 부모님', group: '부모님', legs: 1.5, hold: 1, line: '계단과 내리막을 먼저 걱정하세요.', habit: '올라갈 때보다 내려올 때가 문제예요. 내려오는 계단 앞에서는 손을 먼저 내미세요.', q: { far: '무릎이 아까부터 시큰거린다', sit: '계단이 또 있냐', seat: '의자 있는 집은 없냐' }, real: {}, praise: '무릎은 아파도 오길 잘했다', by: '엄마, 아빠', to: '큰애' },
+  kid: { name: '다섯 살 아이', group: '다른 일행', legs: 1.6, hold: 1, line: '지치면 그 자리에 주저앉아요.', habit: '한 번 안으면 끝까지 안고 가야 해요. "안아 줘"가 예보된 자리 앞에서 간식을 꺼내세요.', q: { far: '얼마나 더 가야 돼?', sit: '안아 줘', cold: '손 시려', hot: '아이스크림 사 줘', wc: '나 쉬 마려워', only: '여기 재미없어', down: '무서워, 안아 줘', taste: '나 이거 안 먹어', salty: '매워, 물 줘', wait: '배고파, 언제 들어가?', hungry: '나 지금 당장 배고파' }, skip: ['cost', 'water', 'seat'], real: {}, praise: '내일 또 오면 안 돼?', by: '우리 집 막내', to: '엄마, 아빠' },
+  love: { name: '여자친구·남자친구', group: '다른 일행', legs: .9, hold: 1, line: '표정은 웃고 있지만 발은 아파요.', habit: '"거의 다 왔어"는 한 번만 쓸 수 있어요. 남은 거리를 정확히 말하고, 앉을 곳을 먼저 찾아 두세요.', q: { far: '거의 다 왔다며?', sit: '나 오늘 새 신발인데', cold: '우리 카페부터 가면 안 돼?', hot: '나 지금 땀난 거 보여?', wc: '화장실은 알아보고 온 거지?', only: '여기 누가 추천한 거야?', cost: '이 돈이면 호텔 뷔페를 갔지', water: '분위기 값이 더 비싸네', wait: '예약 안 했어?', hungry: '나 배고프면 예민해지는 거 알지?' }, purse: 2.5, skip: ['taste', 'salty', 'seat'], real: { far: '벌써 두 번 속았다', sit: '계단 있다고 왜 말 안 했어' }, praise: '여기 다음에 또 오자', by: '내 애인', to: '나' },
+  wheel: { name: '휠체어 타는 일행', group: '다른 일행', wheels: true, legs: 1, hold: 1, line: '여기서는 같이 가는 내가 금지어를 조심해요.', habit: '이 일행의 금지어는 옆에서 미는 사람이 하는 말이에요. 도와주겠다는 말보다 먼저 계단 없는 길을 알아 두세요.', q: { far: '금방이야, 내가 밀어 줄게', sit: '몇 칸 안 되니까 들어 줄게', cold: '조금만 참아', hot: '조금만 참아', wc: '화장실은 가서 찾아보자', wait: '밖에서 잠깐만 기다려', seat: '바닥 자리뿐이래, 내가 안아 줄게' }, skip: ['cost', 'water', 'taste', 'salty', 'hungry'], real: {}, praise: '오늘 길 좋았다', by: '나', to: '같이 가는 사람' },
 };
 export const isWho = k => Object.hasOwn(WHO, k);
 export const say = (w, who = 'plain') => WHO[who]?.q[w] || WORDS[w].q;
@@ -30,6 +30,13 @@ export const WORDS = {
   wc: { q: '화장실 어디냐', meme: false, why: '걷는 길 80m 안에 지도에 표시된 화장실이 없으면 나오는 말이에요.', tip: '출발하는 곳에서 미리 들렀다 가세요.' },
   down: { q: '내려가는 게 더 무섭다', meme: false, only: 'knee', why: '무릎이 안 좋은 부모님이 30m 넘는 내리막 계단 앞에 섰을 때 나오는 말이에요.', tip: '한 칸 아래에 먼저 서서 손을 내미세요.' },
   again: { q: '뭘 또 쉬냐', meme: false, only: 'fast', why: '직진형 부모님에게 쉬자는 말을 두 번 하면 나오는 말이에요.', tip: '쉬는 곳은 한 군데만 정하고, 두 번째는 사진 찍자고 하세요.' },
+  cost: { q: '이 돈이면 집에서 먹지', meme: true, meal: true, why: '1인 가격이 15,000원을 넘으면 나오는 말이에요.', tip: '부모님이 값을 보시기 전에 먼저 계산해 두세요.' },
+  water: { q: '물이 제일 맛있다', meme: true, meal: true, why: '1인 가격이 30,000원을 넘으면 맛까지 따지면서 나오는 말이에요.', tip: '드시고 싶은 걸 먼저 여쭙고, 비싼 메뉴는 하나만 시켜 나눠 드세요.' },
+  taste: { q: '이거 무슨 맛으로 먹냐', meme: true, meal: true, why: '파스타나 외국 음식을 골랐을 때 나오는 말이에요.', tip: '밥이나 국물이 있는 메뉴가 하나라도 있는지 보세요.' },
+  salty: { q: '음식이 짜다', meme: true, meal: true, why: '찌개, 해장국, 탕처럼 국물이 있는 음식을 골랐을 때 나오는 말이에요.', tip: '주문할 때 덜 짜게 해 달라고 부탁하세요.' },
+  wait: { q: '밥 한 끼 먹자고 줄을 서냐', meme: false, meal: true, why: '20분 넘게 기다리면 나오는 말이에요.', tip: '예약이 되는지 전화해 보고, 안 되면 11시 반 전에 가세요.' },
+  hungry: { q: '아무 데나 들어가자니까', meme: false, meal: true, why: '이미 많이 걸은 뒤에 10분 넘게 기다리면 나오는 말이에요.', tip: '많이 걷는 날에는 식당을 먼저 정해 두세요.' },
+  seat: { q: '앉았다 일어나질 못하겠다', meme: false, meal: true, why: '바닥에 앉는 자리일 때 나오는 말이에요.', tip: '예약할 때 의자 자리로 부탁하세요.' },
   only: { q: '겨우 이거 보러 왔냐', meme: true, why: 'AI 6곳 가운데 2곳 이하만 추천한 곳에 도착했을 때 나오는 말이에요.', tip: '가기 전날 사진 한 장과 얽힌 이야기를 보내 두세요.' },
 };
 const N = 300;
@@ -87,9 +94,32 @@ export function quieter(p, all, o, max = 3) {
   const l = all.filter(x => x.id !== p.id).map(x => ({ p: x, n: n(x) })).filter(x => x.n < now).sort((a, b) => a.n - b.n || b.p.answers - a.p.answers), near = l.filter(x => x.p.region === p.region);
   return { now, near: near.length > 0, list: (near.length ? near : l).slice(0, max) };
 }
+// 식사 예보. price는 1인 가격, kind는 음식, wait는 기다리는 분, floor는 바닥 자리, tired는 앞서 걸은 길에서 나온 말의 수.
+// 미리 해 둘 수 있는 일: paid 먼저 계산하기, booked 예약하기, chair 의자 자리 부탁하기.
+export const KINDS = [['rice', '밥, 한정식'], ['soup', '국밥, 찌개, 탕'], ['meat', '고기구이'], ['sea', '회, 해물'], ['noodle', '국수, 냉면'], ['west', '파스타, 외국 음식']];
+export const HELPS = [['paid', '먼저 계산해 두기'], ['booked', '예약해 두기'], ['chair', '의자 자리 부탁하기']];
+export const PRICE = 15000;
+export const GOOD = ['여기는 또 오자', '양도 많고 좋네', '반찬이 잘 나온다'];
+export function meal({ price = 0, kind = 'rice', wait = 0, floor = false, tired = 0, paid, booked, chair }, who = 'plain', purse = 1) {
+  const c = WHO[who], line = PRICE * (c.purse || 1) * c.hold * purse, w = booked ? 0 : wait, out = [];
+  if (w >= (who === 'fast' ? 10 : 20 * c.hold)) out.push('wait');
+  if (tired >= 4 && w >= 10) out.push('hungry');
+  if (floor && !chair) out.push('seat');
+  if (price >= line && !paid) out.push('cost');
+  if (price >= line * 2) out.push('water');
+  if (kind === 'west') out.push('taste');
+  if (kind === 'soup') out.push('salty');
+  return out.filter(x => !(c.skip || []).includes(x));
+}
+export const mealWhy = (w, m, who = 'plain', purse = 1) => ({
+  cost: `1인 ${won(m.price)}원이에요. ${WHO[who].name}은 ${won(Math.round(PRICE * (WHO[who].purse || 1) * WHO[who].hold * purse / 100) * 100)}원부터 이 말을 하신다고 봤어요.`,
+  water: `1인 ${won(m.price)}원이면 기준의 두 배가 넘어요. 이때부터는 계산을 먼저 해도 맛을 따지세요.`,
+  taste: '밥과 국이 없는 음식이에요.', salty: '국물이 있는 음식이에요.', wait: `${m.wait}분을 기다려야 해요.`,
+  hungry: `앞서 걸은 길에서 이미 ${m.tired}마디가 나온 뒤예요.`, seat: '바닥에 앉았다가 일어나야 하는 자리예요.' })[w].replace('이 말을 하신다고', WHO[who].group === '부모님' ? '이 말을 하신다고' : '이 말을 한다고').replace('따지세요', WHO[who].group === '부모님' ? '따지세요' : '따져요');
+export const verdict = (good, bad) => !good && !bad ? '' : !bad ? '다시 모시고 갈 집' : good >= bad ? '한 번은 더 가 볼 집' : '집밥이 이긴 집';
 export const minutes = (p, who) => { const l = WHO[who].legs; return Math.round((p.meters / 50 + p.up / 10) * (l > 1 ? 1.3 : l < 1 ? .8 : 1)); };
-export const leg = u => u < .47 ? 'go' : u <= .53 ? 'there' : 'back';
-export const LEG = { go: '가는 길', there: '도착해서', back: '돌아오는 길' };
+export const leg = u => u > 1.5 ? 'meal' : u < .47 ? 'go' : u <= .53 ? 'there' : 'back';
+export const LEG = { go: '가는 길', there: '도착해서', back: '돌아오는 길', meal: '밥상 앞' };
 export const place = (p, u) => { const m = v => `${won(Math.round(v * p.meters / 10) * 10)}m 지점`; return u <= 0 ? '출발하자마자' : u >= .995 ? '다 돌아와서' : Math.abs(u - .5) < .012 ? '도착해서' : u < .5 ? `가는 길 ${m(u)}` : `돌아오는 길 ${m(u - .5)}`; };
 export const stairAt = (p, u) => p.stairs.some(s => (s[1] - s[0]) * p.meters >= 3 && Math.abs(s[0] - u) < .008);
 
@@ -124,7 +154,7 @@ export function reason(p, w, us, month, who = 'plain') {
   if (w === 'wc') return '걷는 길 80m 안에 지도에 표시된 화장실이 없어요. 지도에 빠졌을 수 있으니 전화로 확인하세요.';
   return `도착해서 예보돼요. AI 6곳 가운데 ${p.models}곳만 추천한 곳이에요.`;
 }
-export const tipOf = (w, who) => WHO[who].wheels && (w === 'sit' || w === 'far') ? '가기 전에 전화해서 계단 없는 길과 경사로 위치를 물어보세요.' : WHO[who].wheels && w === 'wc' ? '휠체어로 들어갈 수 있는 화장실이 어디인지 전화로 먼저 확인하세요.' : WORDS[w].tip;
+export const tipOf = (w, who) => WHO[who].wheels && WORDS[w].meal ? '입구에 턱이 있는지, 의자를 뺄 수 있는 식탁이 있는지 전화로 먼저 물어보세요.' : WHO[who].wheels && (w === 'sit' || w === 'far') ? '가기 전에 전화해서 계단 없는 길과 경사로 위치를 물어보세요.' : WHO[who].wheels && w === 'wc' ? '휠체어로 들어갈 수 있는 화장실이 어디인지 전화로 먼저 확인하세요.' : WORDS[w].tip;
 // 여행 날 기록(log)과 예보(f)를 말과 구간으로 맞춰 본다. next는 다음 예보에 쓸 부담 배수.
 export function score(f, log, before = 1) {
   const left = log.map(x => x.w + x.s), hit = [], miss = [];

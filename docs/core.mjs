@@ -185,6 +185,8 @@ export const pack = o => { const b = new TextEncoder().encode(JSON.stringify(o))
 export const unpack = s => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))));
 
 // AI 답변 읽기. 빌드가 GenRank.com 답변을 셀 때와 브라우저가 붙여 넣은 일정을 읽을 때 같은 규칙을 쓴다.
+// 값 없이 싸다고만 하는 말
+export const CHEAP = /가성비|저렴|합리적인? ?(?:가격|값)|착한 ?(?:가격|값)|부담 ?없는 ?(?:가격|값)/;
 export const CLIMB = /계단(?!식)|오르막|가파르|가파른|경사(?!롭)|무릎/;
 const WON = /(\d+)만\s?(?:(\d+)천)?\s?원|(\d{1,3}(?:,\d{3})+|\d{4,6})\s?원|(\d+)천\s?원/g; export const bare = s => s.replace(/\s|[*_`]/g, ''), root = s => bare(s.replace(/\([^)]*\)/g, '')).replace(/(본점|직영점|점)$/, '');
 export const wons = t => [...t.matchAll(WON)].map(m => m[1] ? m[1] * 1e4 + (m[2] || 0) * 1e3 : m[3] ? +m[3].replace(/,/g, '') : m[4] * 1e3);
@@ -202,10 +204,10 @@ export function readPlan(text, { places, eats, others }) {
     got.forEach(({ i, x }, k) => {
       const key = x.p?.id || x.n, part = line.slice(i, got[k + 1]?.i), had = out.find(o => o.key === key);
       if (x.p) { if (had) had.climb ||= CLIMB.test(line); else out.push({ t: 'walk', key, day, p: x.p, climb: CLIMB.test(line) }); }
-      else if (x.e) { if (had) had.price ||= each(part); else out.push({ t: 'meal', key, day, n: x.e.n, e: x.e, kind: kindOf(x.e.n), price: each(part) }); }
+      else if (x.e) { if (had) { had.price ||= each(part); had.cheap ||= CHEAP.test(part); } else out.push({ t: 'meal', key, day, n: x.e.n, e: x.e, kind: kindOf(x.e.n), price: each(part), cheap: CHEAP.test(part) }); }
       else if (!had) out.push({ t: 'none', key, day, n: x.o });
     });
-    if (!ate && MEAL.test(line) && !/^#/.test(line)) { const n = raw.replace(/\([^)]*\)|[*#_`|]|^\s*[-\d.]+\s*/g, ' ').replace(/\s+/g, ' ').trim().replace(/\s*:\s*/, ' ').slice(0, 32), key = 'm' + day + n; if (n && !seen.has(key)) { seen.add(key); out.push({ t: 'meal', key, day, n, kind: kindOf(line), price: each(line) }); } }
+    if (!ate && MEAL.test(line) && !/^#/.test(line)) { const n = raw.replace(/\([^)]*\)|[*#_`|]|^\s*[-\d.]+\s*/g, ' ').replace(/\s+/g, ' ').trim().replace(/\s*:\s*/, ' ').slice(0, 32), key = 'm' + day + n; if (n && !seen.has(key)) { seen.add(key); out.push({ t: 'meal', key, day, n, kind: kindOf(line), price: each(line), cheap: CHEAP.test(line) }); } }
   }
   return out;
 }

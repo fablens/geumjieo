@@ -282,7 +282,7 @@ if ($('board')) {
 }
 
 if ($('plan')) {
-  const SAMPLE = '1일차\n오전: 성산일출봉에 올라 바다 풍경을 봅니다.\n점심: 우진해장국에서 고사리육개장\n오후: 우도 산책\n저녁: 흑돼지구이 식당 (1인 35,000원)\n\n2일차\n오전: 해운대 해변 산책\n점심: 금수복국 해운대본점\n오후: 감천문화마을 골목 구경\n저녁: 자갈치시장 회 식당';
+  const SAMPLE = '1일차\n오전: 성산일출봉에 올라 바다 풍경을 봅니다.\n점심: 우진해장국에서 고사리육개장\n오후: 우도 산책\n저녁: 흑돼지구이 식당 (1인 35,000원)\n\n2일차\n오전: 해운대 해변 산책\n점심: 금수복국 해운대본점\n오후: 감천문화마을 골목 구경\n저녁: 자갈치시장의 가성비 좋은 회 식당';
   let data = null, items = [], got = []; const who = () => $('who').value, t = store.get('trip'); if (isWho(t?.who)) $('who').value = t.who;
   const load = async () => data ||= await loadInto(root + 'plan.json', { box: $('pnote'), retry: () => read(), isEmpty: d => !d.places?.length });
   const draw = focus => {
@@ -293,7 +293,7 @@ if ($('plan')) {
     let day = 0; $('trip').innerHTML = got.map((x, i) => { const head = x.day !== day && got.at(-1).day > 1 ? `<h3>${day = x.day}일차</h3>` : '', cnt = x.w.length ? `<b class="n">${x.w.length}마디</b>` : '', qs = [...new Set(x.w)].map(k => `"${esc(say(k, w))}"`).join(' ');
       if (x.t === 'walk') return `<li>${head}<a class="say" href="${root}place/${x.p.id}/?with=${w}">${esc(x.p.name)}</a>${cnt}<p>${qs || '조용할 것 같은 길이에요.'}</p><p>갔다 오면 ${won(x.p.meters)}m, 오르막 ${x.p.up}m예요. <a href="${esc(x.p.link)}">AI가 ${x.p.answers}번 추천한 곳</a></p>${x.climb || x.p.up < 25 ? '' : '<p class="do">일정에는 오르막 얘기가 없어요.</p>'}</li>`;
       if (x.t === 'none') return `<li>${head}<span class="say">${esc(x.n)}</span><p>아직 길을 재지 않은 곳이라 예보하지 않았어요. 아래 되묻는 말에 넣어 뒀어요.</p></li>`;
-      return `<li>${head}<span class="say">${esc(x.n)}</span>${cnt}<p>${qs || (x.price ? '밥상 앞은 조용할 것 같아요.' : '값을 넣으면 예보할 수 있어요.')}</p>${x.m.tired >= 4 ? `<p>앞에서 이미 ${x.m.tired}마디가 나온 뒤예요. 10분만 기다려도 한마디 더 나와요.</p>` : ''}${x.e ? `<p><a href="${esc(x.e.l)}">AI가 ${x.e.c}번 추천한 집</a></p>` : ''}<label class="won">1인 가격 (원)<input type="number" min="0" step="1000" inputmode="numeric" data-i="${i}" value="${x.price || ''}" placeholder="일정에 값이 없어요"></label></li>`; }).join('');
+      return `<li>${head}<span class="say">${esc(x.n)}</span>${cnt}<p>${qs || (x.price ? '밥상 앞은 조용할 것 같아요.' : '값을 넣으면 예보할 수 있어요.')}</p>${x.cheap && !x.price ? '<p class="do">일정에 싸다고만 적혀 있고 얼마인지는 없어요.</p>' : ''}${x.m.tired >= 4 ? `<p>앞에서 이미 ${x.m.tired}마디가 나온 뒤예요. 10분만 기다려도 한마디 더 나와요.</p>` : ''}${x.e ? `<p><a href="${esc(x.e.l)}">AI가 ${x.e.c}번 추천한 집</a></p>` : ''}<label class="won">1인 가격 (원)<input type="number" min="0" step="1000" inputmode="numeric" data-i="${i}" value="${x.price || ''}" placeholder="일정에 값이 없어요"></label></li>`; }).join('');
     const k = askBack(items), m = k.up.length + k.won.length + k.none.length; $('lack').hidden = false; $('lsum').textContent = m ? `이 일정에 빠진 것이 ${m}가지예요` : '계단과 밥값이 다 적힌 일정이에요';
     $('lwhy').textContent = [k.up.length + k.none.length && `길 안내가 없는 곳 ${k.up.length + k.none.length}군데`, k.won.length && `값이 없는 식사 ${k.won.length}번`].filter(Boolean).join(', ') + (m ? '이에요. 아래 말을 AI에게 그대로 보내 보세요.' : ''); $('ask').textContent = k.text; $('ask').hidden = $('askcopy').hidden = !m;
     if (focus) { $('psum').focus({ preventScroll: true }); $('day').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); }

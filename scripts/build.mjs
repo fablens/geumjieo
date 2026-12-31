@@ -1,7 +1,7 @@
 // data/ 의 GenRank 답변과 길 자료로 docs/ 에 정적 페이지를 만든다. 화면 내용은 모두 첫 HTML에 들어간다.
 import { readFile, writeFile, mkdir, readdir, cp, rm, access } from 'node:fs/promises';
 import { MESSAGE, SLOW_MS } from '../src/load.mjs';
-import { lineOf, table2, walk, round, quieter, scene, plan, reason, tipOf, place as at, esc, won, josa, WORDS, WHO, say, suggest, meal, mealWhy, KINDS, HELPS, GOOD, PRICE, CLIMB, bare, root, wons, kindOf, atHome, between } from '../src/core.mjs';
+import { lineOf, table2, walk, round, quieter, scene, plan, reason, tipOf, place as at, esc, won, josa, WORDS, WHO, say, suggest, meal, mealWhy, KINDS, HELPS, GOOD, PRICE, CLIMB, bare, root, wons, kindOf, atHome, between, CHEAP } from '../src/core.mjs';
 const SITE = (process.env.SITE_URL || 'https://fablens.github.io/geumjieo/').replace(/\/?$/, '/');
 const GR = 'https://www.genrank.com/ko-kr/', CAT = GR + 'c/places-travel-attractions', NAME = '이 돈이면 집에서 먹지';
 const RAW = 'https://github.com/fablens/geumjieo/tree/main/data/genrank';
@@ -61,7 +61,7 @@ for (const [k, x] of EAT) {
 const SEAT = /의자석|의자 자리|입식|좌식|테이블석/, fam = DA.filter(a => a.q === FAMILY).map(a => ({ ...a, won: wons(a.text).length > 0, seat: SEAT.test(a.text) })), famWon = fam.filter(a => a.won).length, famSeat = fam.filter(a => a.seat).length;
 const famFact = `부모님 모시고 갈 식당을 물었더니, AI 답 ${fam.length}개 중 밥값을 적은 답은 ${famWon}개였어요`, famBody = `앉는 자리가 의자인지 바닥인지 말한 답은 ${famSeat}개뿐이었어요. 부모님과 갈 때 먼저 물어야 할 두 가지가 답에 거의 없어요. 도시 맛집 질문까지 넓혀도 식당을 ${won(said.n)}번 추천하면서 값은 ${won(said.w)}번만 적었어요.`;
 // 싸다고 말한 줄과, 그 줄에 값도 적힌 줄. 더 추려 주겠다고 되묻는 줄은 뺀다.
-const CHEAP = /가성비|저렴|합리적인? ?(?:가격|값)|착한 ?(?:가격|값)|부담 ?없는 ?(?:가격|값)/, ASK = /원하시면|드릴게요|드릴까요|있으면|말씀해|알려 ?주/;
+const ASK = /원하시면|드릴게요|드릴까요|있으면|말씀해|알려 ?주/;
 const cheapSay = DA.flatMap(a => a.text.split('\n').filter(l => CHEAP.test(l) && !ASK.test(l)).map(l => ({ m: a.model, w: a.week, q: a.q, won: wons(l).length > 0 || /\d만|₩/.test(l), t: l.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\[\d+\]|[*#`]/g, '').replace(/^[\s|•-]+|[\s|]+$/g, '').replace(/\s*\|\s*/g, ', ').trim() }))), cheapWon = cheapSay.filter(x => x.won).length, cheapAI = {};
 for (const x of cheapSay) { const c = cheapAI[x.m] ??= { n: 0, w: 0 }; c.n++; c.w += x.won; }
 const cheapFact = `AI는 식당이 싸다고 ${cheapSay.length}번 말하면서 얼마인지는 ${cheapWon}번만 적었어요`, cheapBody = `맛집을 묻는 질문 ${DQ.size}개의 AI 답변 ${DA.length}개에서 "가성비", "저렴", "합리적인 가격" 같은 말이 나온 줄을 모두 찾아, 같은 줄에 값이 있는지 셌어요.`;

@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFile } from 'node:fs/promises';
-import { walk, round, suggest, quieter, score, typeOf, WHO, QUIZ, pack, unpack, josa, meal, verdict } from '../src/core.mjs';
+import { walk, round, suggest, quieter, score, typeOf, WHO, QUIZ, pack, unpack, josa, meal, verdict, readPlan, dayPlan, askBack, bare } from '../src/core.mjs';
 const P = JSON.parse(await readFile('data/places.json', 'utf8')).map(p => ({ ...round(p), models: 5 })), s = P.find(p => p.id === 'seongsan');
 test('무릎이 안 좋으면 예보가 줄지 않는다', () => { for (const p of P) assert.ok(walk(p, { month: 3, who: 'knee' }).length >= walk(p, { month: 3, who: 'fast' }).length, p.id); });
 test('권한 쉬는 곳은 예보를 늘리지 않는다', () => { for (const p of P) for (const who in WHO) { const o = { month: 3, who }; assert.ok(walk(p, { ...o, rests: suggest(p, o) }).length <= walk(p, o).length, p.id); } });
@@ -20,3 +20,7 @@ test('많이 걸은 날은 기다리면 한마디 더 나온다', () => { assert
 test('휠체어 일행의 식사에는 값 타박이 없다', () => assert.deepEqual(meal({ price: 90000, kind: 'soup', wait: 40, floor: true, tired: 9 }, 'wheel'), ['wait', 'seat']));
 test('식사 채점은 밥상 앞에서 나온 말만 맞은 것으로 센다', () => { assert.deepEqual(score([['cost', 200]], [{ w: 'cost', s: 'meal' }]).hit, ['cost']); assert.deepEqual(score([['cost', 200]], [{ w: 'cost', s: 'go' }]).hit, []); });
 test('식사 평가', () => { assert.equal(verdict(2, 0), '다시 모시고 갈 집'); assert.equal(verdict(1, 1), '한 번은 더 가 볼 집'); assert.equal(verdict(0, 2), '집밥이 이긴 집'); assert.equal(verdict(0, 0), ''); });
+const D = { places: P.map(p => ({ ...p, as: [bare(p.name)] })), eats: [{ n: '해운대암소갈비집', r: '해운대암소갈비집', l: '', c: 9 }], others: ['우도'] };
+test('일정을 차례대로 읽고 식당 이름 속 지명은 장소로 세지 않는다', () => { const r = readPlan('1일차\n- **성산일출봉** 오르기(계단 많음)\n점심: 해운대암소갈비집 2인 60,000원\n2일차\n우도 구경\n저녁: 근처 국밥집', D); assert.deepEqual(r.map(x => [x.t, x.day]), [['walk', 1], ['meal', 1], ['none', 2], ['meal', 2]]); assert.equal(r[0].climb, true); assert.equal(r[1].price, 30000); assert.equal(r[3].kind, 'soup'); });
+test('일정에 빠진 것만 되묻는다', () => { const k = askBack(readPlan('성산일출봉\n점심: 1인 12,000원 백반\n저녁: 횟집', D)); assert.deepEqual(k.up, ['성산일출봉']); assert.equal(k.won.length, 1); });
+test('피로는 날이 바뀌면 사라진다', () => { const g = dayPlan(readPlan('1일차\n순천만 습지\n점심: 백반\n2일차\n점심: 비빔밥', D), { month: 1, who: 'plain' }); assert.ok(g[1].m.tired > 0); assert.equal(g[2].m.tired, 0); });

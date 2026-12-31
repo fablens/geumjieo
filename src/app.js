@@ -1,4 +1,5 @@
-import { walk, suggest, scene, plan, reason, tipOf, quieter, meal, mealWhy, verdict, GOOD, PRICE, place, stairAt, minutes, won, WORDS, WHO, isWho, say, QUIZ, typeOf, LEG, leg, score, josa, esc, pack, unpack } from './core.mjs';
+import { loadInto } from './load.mjs';
+import { lineOf, table2, walk, suggest, scene, plan, reason, tipOf, quieter, meal, mealWhy, verdict, GOOD, PRICE, place, stairAt, minutes, won, WORDS, WHO, isWho, say, QUIZ, typeOf, LEG, leg, score, josa, esc, pack, unpack, readPlan, dayPlan, askBack } from './core.mjs';
 const $ = i => document.getElementById(i), root = document.documentElement.dataset.root;
 const store = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* 저장이 막힌 브라우저에서도 화면은 그대로 쓴다 */ } } };
 const copy = async (text, note) => { try { await navigator.clipboard.writeText(text); note.textContent = '복사했어요. 가족 단톡방에 붙여 넣으세요.'; } catch { note.textContent = '복사가 막혀 있어요. 아래 글을 길게 눌러 복사하세요.'; const p = document.createElement('p'); p.className = 'raw'; p.textContent = text; note.after(p); } };
@@ -23,9 +24,16 @@ if ($('meal')) {
   const L = JSON.parse($('eats').textContent), s = { helps: {}, tired: 0, n: '' }, who = () => $('who').value, purse = () => { const v = Number((store.get('purse') || {})[who()]); return v >= .4 && v <= 4 ? v : 1; };
   const show = () => {
     const w = who(), c = WHO[w], m = { price: Math.max(0, Number($('price').value) || 0), kind: $('kind').value, wait: Number($('wait').value), floor: $('floor').checked, tired: s.tired }, p = purse(), now = meal({ ...m, ...s.helps }, w, p), base = meal(m, w, p);
+    const top = ['water', 'cost', ...now].find(x => now.includes(x)), line = lineOf(w, p);
+    if ($('dish')) {
+      $('dish').innerHTML = table2(m.price, now, w); $('cash').value = Math.min(70000, m.price); $('cashnow').textContent = m.price ? `${won(m.price)}원` : '값 없음';
+      $('bite').textContent = `"${!m.price ? '얼마짜리냐' : top ? say(top, w) : c.group === '부모님' ? GOOD[m.price < 8000 ? 1 : 0] : c.praise}"`;
+      $('bitewhy').textContent = !m.price ? '1인 가격을 밀어서 맞춰 보세요.' : c.skip?.includes('cost') ? `${josa(c.name, '은', '는')} 값으로 한마디 하지 않는다고 봤어요. 아래에서 음식과 자리를 골라 보세요.` : now.includes('cost') || now.includes('water') ? `${josa(c.name, '은', '는')} 1인 ${won(line)}원부터 한마디 하신다고 봤어요.${p !== 1 ? ' 지난번 채점을 반영했어요.' : ''}`.replace('하신다고', c.group === '부모님' ? '하신다고' : '한다고') : s.helps.paid && m.price >= line ? '먼저 계산해 두셔서 값을 못 보셨어요.' : `아직 괜찮아요. ${won(line - m.price)}원 더 비싸지면 한마디 나와요.`;
+      $('faces').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.face === w));
+    }
     table.w = now; table.m = { n: ($('eat').value === '' ? $('eatname').value.trim() : $('eat').selectedOptions[0].dataset.n).slice(0, 30), p: m.price };
     $('helps').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', !!s.helps[b.dataset.help]));
-    $('mealsum').textContent = now.length ? `밥상 앞에서 ${now.length}마디가 예보됐어요` : '밥상 앞은 조용할 것 같아요';
+    $('mealsum').textContent = !m.price ? '1인 가격을 넣으면 예보해 드려요' : now.length ? `밥상 앞에서 ${now.length}마디가 예보됐어요` : '밥상 앞은 조용할 것 같아요';
     $('mealdiff').textContent = now.length < base.length ? `미리 해 둔 일 덕분에 ${base.length}마디가 ${now.length}마디로 줄었어요.` : p !== 1 && !c.skip?.includes('cost') ? `지난번 식사 채점을 반영해서 1인 ${won(Math.round(PRICE * p * (c.purse || 1) * c.hold / 100) * 100)}원부터 비싸다고 보고 있어요.` : '';
     $('mealsay').innerHTML = now.map(x => `<li><b class="say">"${esc(say(x, w))}"</b>${c.real[x] ? `<p>속뜻은 "${esc(c.real[x])}"예요.</p>` : ''}<p>${esc(mealWhy(x, m, w, p))}</p><p class="do">${esc(tipOf(x, w))}</p></li>`).join('') || `<li><b class="say">"${c.group === '부모님' ? GOOD[0] : c.praise}"</b><p>값과 음식, 자리가 모두 무난해요.</p></li>`;
   };
@@ -41,6 +49,24 @@ if ($('meal')) {
   $('rate').addEventListener('click', () => { location.href = link('day/', { v: 2, c: who(), f: table.w.map(w => [w, 200]), m: table.m, n: table.m.n || '우리 식사', d: '', t: new Date().toLocaleDateString('sv'), w: table.w, r: [], a: '', k: '', at: 'meal' }); });
   if (!$('pic')) { const ask = new URLSearchParams(location.search).get('with'), t = store.get('trip'); if (isWho(ask || t?.who)) $('who').value = ask || t.who; $('who').addEventListener('change', () => { store.set('trip', { ...store.get('trip'), who: who() }); show(); }); }
   pick();
+  if ($('dish')) {
+    let demo = 0; const quit = () => { cancelAnimationFrame(demo); demo = -1; }, set = v => { $('price').value = v; show(); };
+    $('cash').addEventListener('input', e => { quit(); set(Number(e.target.value)); });
+    $('faces').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; quit(); $('who').value = b.dataset.face; $('who').dispatchEvent(new Event('change', { bubbles: true })); show(); });
+    $('tags').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; quit(); $('eat').value = ''; $('own').hidden = false; $('eatname').value = b.dataset.n; set(Number(b.dataset.cash)); });
+    // 처음 열면 값이 저절로 올라가다가 첫마디가 나오는 데서 멈춘다. 손을 대면 바로 그만둔다.
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !location.hash) { const t0 = performance.now(), goal = Math.max(8000, Math.min(60000, lineOf(who(), purse()))); set(6000); const run = t => { const k = Math.min(1, Math.max(0, (t - t0 - 500) / 1700)); set(Math.round((6000 + (goal - 6000) * k) / 500) * 500); if (k < 1 && demo !== -1) demo = requestAnimationFrame(run); }; demo = requestAnimationFrame(run); ['pointerdown', 'keydown'].forEach(n => document.addEventListener(n, quit, { once: true })); }
+  }
+}
+// 다시 열 때 보이는 것: 다가오는 여행, 이번 주말에 조용한 길, 평가해 둔 밥집
+if ($('again')) {
+  const now = new Date(), iso = d => d.toLocaleDateString('sv'), t = store.get('trip') || {}, Q = JSON.parse($('quiet').textContent), sat = new Date(now); sat.setDate(now.getDate() + (6 - now.getDay()));
+  const w = isWho(t.who) && !WHO[t.who].wheels ? t.who : 'plain', left = /^\d{4}-\d\d-\d\d$/.test(t.date || '') ? Math.round((new Date(t.date + 'T00:00') - new Date(iso(now) + 'T00:00')) / 864e5) : -1, trip = Q.find(p => p.id === t.p);
+  if (trip && left >= 0) { const n = walk(trip, { month: Number(t.date.slice(5, 7)) - 1, who: w, rests: [], tune: tuneOf(w) }).length; $('soon').innerHTML = `<b class="say">${left ? `${esc(trip.name)} 가는 날까지 ${left}일` : `오늘은 ${esc(trip.name)} 가는 날`}</b><p>${esc(WHO[w].name)} 기준으로 ${n ? `${n}마디가 예보돼 있어요.` : '조용한 길이에요.'} <a href="${root}${left ? `place/${trip.id}/` : 'day/'}">${left ? '쉬는 곳 정하러 가기' : '벌점판 열기'}</a></p>`; $('soon').hidden = false; }
+  const wk = Math.floor(sat / 6048e5), r = Q.map(p => ({ p, n: walk(p, { month: sat.getMonth(), who: w, rests: [], tune: tuneOf(w) }).length })).sort((x, y) => x.n - y.n || y.p.answers - x.p.answers).slice(0, 9), three = [0, 1, 2].map(i => r[(wk * 3 + i) % r.length]).sort((x, y) => x.n - y.n);
+  $('sat').textContent = `이번 주말(${sat.getMonth() + 1}월 ${sat.getDate()}일)에 조용한 길`; $('satlist').innerHTML = three.map(x => `<li><a class="say" href="${root}place/${x.p.id}/?with=${w}">${esc(x.p.name)}</a><b class="n">${x.n ? `${x.n}마디` : '조용함'}</b></li>`).join('');
+  const book = Object.entries(store.get('book') || {}).sort((x, y) => String(y[1].t).localeCompare(String(x[1].t))).slice(0, 5);
+  if (book.length) $('book').innerHTML = `<ul class="words">${book.map(([n, b]) => `<li><span class="say">${esc(n)}</span><p>${b.p ? `1인 ${won(Number(b.p) || 0)}원, ` : ''}${esc(b.v)}</p></li>`).join('')}</ul>`;
 }
 
 if ($('pic')) {
@@ -55,7 +81,7 @@ if ($('pic')) {
     s.said = i;
     const e = ev[i], left = Math.max(0, Math.round((1 - s.u) * P.meters / 10) * 10);
     const c = WHO[who()], here = e && s.u - e.u < .07, real = here && c.real[e.w], big = t => { $('big').textContent = `"${t}"`; };
-    if (s.u === 0 && !e) { big('어디 한번 가 보자'); $('why').textContent = `${P.start}에서 ${P.goal}까지 갔다 오면 ${won(P.meters)}m예요. 아래 단추를 꾹 누르면 걸어요.`; }
+    if (s.u === 0 && !e) { big('어디 한번 가 보자'); $('why').textContent = `${P.start}에서 ${P.goal}까지 갔다 오면 ${won(P.meters)}m예요. 걷기를 누르면 한마디 나올 자리에서 멈춰요.`; }
     else if (s.u >= 1 && !here) { big(c.praise); $('why').textContent = '다 돌아왔어요. 이 말은 칭찬이에요.'; }
     else if (here) { big(say(e.w, who())); $('why').textContent = [place(P, e.u) + '.', c.wheels && (e.w === 'sit' || e.w === 'far') ? '내가 하면 안 되는 말이에요.' : '', real ? `속뜻은 "${real}"예요.` : '', stairAt(P, e.u) ? (c.wheels ? '여기서 계단이 시작돼서 그림은 멈춰요. 계단 없는 길을 먼저 알아보세요.' : '여기서 계단이 시작돼요.') : '', left && !(c.wheels && stairAt(P, e.u)) ? `${won(left)}m 남았어요.` : ''].filter(Boolean).join(' '); }
     else if (Math.abs(s.u - .5) < .05) { big('여기까지 왔네'); $('why').textContent = `${P.goal}에 도착했어요. 이제 돌아가는 길 ${won(left)}m가 남았어요.`; }
@@ -65,7 +91,7 @@ if ($('pic')) {
   const list = () => {
     const o = opt(), pl = plan(P, o), base = walk(P, { ...o, rests: [] }).length, now = ev.length;
     const c = WHO[o.who];
-    const h = $('head'); if (h) h.textContent = c.wheels ? '내가 어디서 말실수할지 알려 드려요' : ((a, b) => a.length + b.length > 24 ? `"${a}" 나올 자리를 미리 알려 드려요` : `"${a}"부터 "${b}"까지 미리 알려 드려요`)(say('far', o.who), say(c.skip?.includes('cost') ? 'taste' : 'cost', o.who));
+    const h = $('head'); if (h) h.textContent = c.wheels ? '내가 어디서 말실수할지 알려 드려요' : `가는 길 어디서 "${say('far', o.who)}" 나올까요`;
     $('sum').textContent = now ? `${c.name}, 금지어 ${now}마디 예보` : c.wheels ? '지도에 표시된 계단이나 가파른 길이 없어요' : '이 길은 조용할 것 같아요';
     $('habit').textContent = c.habit + (c.wheels ? ' 이 예보는 들어갈 수 있는지를 판정하지 않아요. 지도에 빠진 턱과 계단이 있을 수 있어요.' : '');
     $('tune').hidden = o.tune === 1; $('tune').querySelector('span').textContent = `지난 여행 채점을 반영해서 걷는 부담을 ${o.tune}배로 보고 있어요.`;
@@ -78,26 +104,22 @@ if ($('pic')) {
   const calc = () => { ev = walk(P, opt()); s.said = -1; speak(); list(); draw(); document.dispatchEvent(new CustomEvent('walked', { detail: ev.length })); };
   // 휠체어 그림은 지도에 표시된 첫 계단 앞에서 멈춘다.
   const end = () => WHO[who()].wheels ? ev.find(e => e.w === 'sit')?.u ?? 1 : 1;
-  const step = n => { s.u = Math.min(end(), Math.max(0, s.u + n)); speak(); draw(); if (s.u >= end()) stop(); };
-  const stop = () => { clearInterval(timer); timer = 0; $('go').textContent = s.u >= end() ? '처음부터 다시 걷기' : '꾹 눌러 함께 걷기'; };
-  const start = () => { if (timer) return; try { voice.wake(); } catch { /* 소리 없는 브라우저 */ } if (s.u >= end()) { s.u = 0; s.said = -1; } $('go').textContent = '걷는 중이에요'; step(.005); timer = setInterval(() => step(.005), 45); };
+  const step = n => { s.u = Math.min(end(), Math.max(0, s.u + n)); const was = s.said; speak(); draw(); if (s.u >= end() || s.said > was) stop(); };
+  const stop = () => { clearInterval(timer); timer = 0; $('go').textContent = s.u >= end() ? '처음부터 다시 걷기' : s.u > 0 ? '계속 걷기' : '함께 걸어 보기'; };
+  const start = () => { if (timer) return; try { voice.wake(); } catch { /* 소리 없는 브라우저 */ } if (s.u >= end()) { s.u = 0; s.said = -1; } $('go').textContent = '잠깐 멈추기'; step(.005); timer = setInterval(() => step(.005), 45); };
   // 더 조용한 곳으로 바꾸기. 다른 길 자료는 화면이 뜬 뒤에 받는다.
   let others = ALL, waiting = null;
   const calm = async () => {
     const box = $('calm'), o = opt(), c = WHO[o.who]; box.closest('section').hidden = !!c.wheels; if (c.wheels) return;
     if (!others) {
-      if (waiting) return;
-      box.innerHTML = '<p>다른 길과 견줘 보고 있어요.</p>'; const slow = setTimeout(() => { box.innerHTML = '<p>평소보다 느려요. 위 예보는 그대로 쓸 수 있어요.</p>'; }, 3000), ab = new AbortController(), cut = setTimeout(() => ab.abort(), 12000);
-      try { waiting = fetch(root + 'places.json', { signal: ab.signal }); const r = await waiting; if (!r.ok) throw new Error(r.status); others = await r.json(); }
-      catch { waiting = null; box.innerHTML = '<p>다른 길 자료를 받지 못했어요.</p><button type="button" data-retry>다시 불러오기</button>'; return; }
-      finally { clearTimeout(slow); clearTimeout(cut); }
+      if (waiting) return; waiting = true; others = await loadInto(root + 'places.json', { box, retry: calm, isEmpty: d => !d.length }); waiting = null; if (!others) return;
       return calm();
     }
     const q = quieter(P, others, o), m = o.month + 1;
     if (!q.list.length) { box.innerHTML = `<p>${m}월에 ${esc(josa(c.name, '과', '와'))} 가면 길을 재 둔 곳 가운데 여기보다 말이 적은 곳이 없어요.</p>`; return; }
     box.innerHTML = `<p>${m}월에 쉬지 않고 다녀오면 ${esc(josa(P.name, '은', '는'))} ${q.now}마디예요. ${q.near ? `${esc(P.region)}에서 더 적은 곳이에요.` : `${esc(P.region)}에는 더 적은 곳이 없어서 전국에서 골랐어요.`}</p><ul class="words">${q.list.map(x => `<li><b class="say">${esc(x.p.name)}</b><b class="n">${x.n ? x.n + '마디' : '조용함'}</b><p>갔다 오면 ${won(x.p.meters)}m, 오르막 ${x.p.up}m예요. <a href="${esc(x.p.link)}">AI가 ${x.p.answers}번 추천한 곳</a>이에요.</p><button type="button" data-go="${esc(x.p.id)}">${esc(josa(x.p.name, '으로', '로'))} 바꾸기</button></li>`).join('')}</ul>`;
   };
-  $('calm').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if ('retry' in b.dataset) { calm(); return; } keep(); if (ALL) { $('place').value = b.dataset.go; $('place').dispatchEvent(new Event('change')); scrollTo(0, 0); } else location.href = `${root}place/${b.dataset.go}/?with=${who()}`; });
+  $('calm').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (!b.dataset.go) return; keep(); if (ALL) { $('place').value = b.dataset.go; $('place').dispatchEvent(new Event('change')); scrollTo(0, 0); } else location.href = `${root}place/${b.dataset.go}/?with=${who()}`; });
   // 목소리 녹음. 마이크나 받은 음성 파일 둘 다 된다.
   let rec = null;
   const voices = async () => {
@@ -106,7 +128,7 @@ if ($('pic')) {
     if (who() !== w || rec) return;
     box.innerHTML = has.map(([k, on]) => `<li><span class="say">"${esc(say(k, w))}"</span><div class="row">${on ? `<button type="button" data-play="${k}">들어 보기</button><button type="button" class="line" data-del="${k}">지우기</button>` : `<button type="button" data-rec="${k}">녹음하기</button><label class="btn line">음성 파일 넣기<input type="file" accept="audio/*,video/mp4" data-file="${k}"></label>`}</div></li>`).join('');
   };
-  const save = async (k, blob) => { const n = $('vnote'); try { if (blob.size > 5e6) throw new Error('long'); await voice.set(who() + k, blob); n.textContent = '담았어요. 위로 올라가 단추를 꾹 누르면 그 자리에서 이 목소리가 나와요.'; } catch (e) { n.textContent = e.message === 'long' ? '12초보다 긴 소리예요. 한마디만 잘라서 넣어 주세요.' : '이 소리는 읽지 못했어요. 다른 파일이나 녹음으로 해 보세요.'; } voices(); };
+  const save = async (k, blob) => { const n = $('vnote'); try { if (blob.size > 5e6) throw new Error('long'); await voice.set(who() + k, blob); n.textContent = '담았어요. 위로 올라가 걸어 보면 그 자리에서 이 목소리가 나와요.'; } catch (e) { n.textContent = e.message === 'long' ? '12초보다 긴 소리예요. 한마디만 잘라서 넣어 주세요.' : '이 소리는 읽지 못했어요. 다른 파일이나 녹음으로 해 보세요.'; } voices(); };
   $('voice').addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset, n = $('vnote');
     if (d.play) { voice.wake(); voice.play(who() + d.play); return; }
@@ -121,19 +143,16 @@ if ($('pic')) {
   });
   $('voice').addEventListener('change', e => { const f = e.target.files?.[0]; if (f) save(e.target.dataset.file, f); });
   const go = $('go');
-  go.addEventListener('pointerdown', e => { go.setPointerCapture?.(e.pointerId); start(); });
-  ['pointerup', 'pointercancel', 'lostpointercapture', 'blur'].forEach(t => go.addEventListener(t, stop));
-  go.addEventListener('contextmenu', e => e.preventDefault());
-  go.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); start(); } });
-  go.addEventListener('keyup', stop);
-  $('walk').addEventListener('input', e => { s.u = Math.min(end(), e.target.value / 100); s.said = -1; speak(); draw(); });
+  go.addEventListener('click', () => { if (timer) stop(); else start(); });
+  $('walk').addEventListener('input', e => { s.u = Math.min(end(), e.target.value / 100); s.said = -1; speak(); draw(); stop(); });
   $('pic').addEventListener('click', e => { const r = $('pic').getBoundingClientRect(), u = (e.clientX - r.left - 22) / (r.width - 44); if (u < .03 || u > .97) return; const i = s.rests.findIndex(x => Math.abs(x - u) < .05); if (i >= 0) s.rests.splice(i, 1); else if (s.rests.length < 3) s.rests.push(u); else { $('diff').textContent = '쉬는 곳은 세 곳까지 정할 수 있어요. 정한 곳을 누르면 지워져요.'; return; } s.rests.sort((a, b) => a - b); calc(); });
   $('rest').addEventListener('click', () => { if (s.rests.length) s.rests = []; else { s.rests = suggest(P, { ...opt(), rests: [] }); if (!s.rests.length) { calc(); $('diff').textContent = '이 길은 쉬는 곳을 정해도 예보가 달라지지 않아요.'; return; } } calc(); });
   $('place').addEventListener('change', e => { keep(); if (ALL) { P = ALL.find(x => x.id === e.target.value); Object.assign(s, { u: 0, rests: [] }); calc(); return; } location.href = `${root}place/${e.target.value}/`; });
-  const keep = () => store.set('trip', { date: $('date').value, who: who() });
+  const keep = () => store.set('trip', { date: $('date').value, who: who(), p: P.id });
+  const keepId = () => { const t = store.get('trip'); if (t && !$('again')) store.set('trip', { ...t, p: P.id }); };
   const names = () => { $('by').value = WHO[who()].by; $('kid').value = WHO[who()].to; };
   $('date').addEventListener('change', () => { keep(); calc(); });
-  const pick = w => { $('who').value = w; Object.assign(s, { u: 0, rests: [] }); keep(); names(); calc(); };
+  const pick = w => { $('who').value = w; Object.assign(s, { u: 0, rests: [] }); stop(); keep(); names(); calc(); };
   $('who').addEventListener('change', e => pick(e.target.value));
   $('people').addEventListener('click', e => { const b = e.target.closest('[data-who]'); if (!b) return; pick(b.dataset.who); $('sum').scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
   $('tune').querySelector('button').addEventListener('click', () => { const t = store.get('tune') || {}; delete t[who()]; store.set('tune', t); calc(); });
@@ -150,7 +169,7 @@ if ($('pic')) {
   });
   const t = store.get('trip'); if (t) { if (/^\d{4}-\d\d-\d\d$/.test(t.date || '')) $('date').value = t.date; if (isWho(t.who)) $('who').value = t.who; }
   const ask = new URLSearchParams(location.search).get('with'); if (isWho(ask)) $('who').value = ask; names();
-  $('place').value = P.id; calc(); new ResizeObserver(draw).observe($('pic'));
+  keepId(); $('place').value = P.id; calc(); new ResizeObserver(draw).observe($('pic'));
 }
 
 // 질문 세 개로 부모님 유형 찾기
@@ -174,15 +193,10 @@ if ($('quiz')) {
 // 새 측정 주 소식. 느리거나 받지 못하면 그대로 알린다.
 if ($('news')) {
   const box = $('news'), load = async () => {
-    box.textContent = '이번 주 소식을 확인하고 있어요.';
-    const slow = setTimeout(() => { box.textContent = '평소보다 느려요. 예보는 그대로 쓸 수 있어요.'; }, 3000), ab = new AbortController(), cut = setTimeout(() => ab.abort(), 12000);
-    try {
-      const r = await fetch(root + 'latest.json', { cache: 'no-cache', signal: ab.signal }); if (!r.ok) throw new Error(r.status);
-      const d = await r.json(), seen = store.get('week'); store.set('week', d.week);
-      const li = (a, t) => a.length ? `<p><b>${t}</b> ${a.map(x => x.id ? `<a href="${root}place/${esc(x.id)}/">${esc(x.name)}</a>` : esc(x.name)).join(', ')}</p>` : '';
-      box.innerHTML = `<p>${seen && seen !== d.week ? '지난번에 보신 뒤로 새 측정이 들어왔어요. ' : ''}${esc(d.week)} 주 AI 답변 기준이에요.</p>` + (li(d.in, '새로 추천된 곳') + li(d.out, '이번 주에 빠진 곳') || '<p>지난주와 추천한 곳이 같아요.</p>');
-    } catch { box.innerHTML = '<p>이번 주 소식을 받지 못했어요. 예보는 저장해 둔 자료로 그대로 쓸 수 있어요.</p>'; const b = document.createElement('button'); b.type = 'button'; b.textContent = '다시 불러오기'; b.onclick = load; box.append(b); }
-    finally { clearTimeout(slow); clearTimeout(cut); }
+    const d = await loadInto(root + 'latest.json', { box, retry: load, isEmpty: d => !d.week }); if (!d) return;
+    const seen = store.get('week'); store.set('week', d.week);
+    const li = (a, t) => a.length ? `<p><b>${t}</b> ${a.map(x => x.id ? `<a href="${root}place/${esc(x.id)}/">${esc(x.name)}</a>` : esc(x.name)).join(', ')}</p>` : '';
+    box.innerHTML = `<p>${seen && seen !== d.week ? '지난번에 보신 뒤로 새 측정이 들어왔어요. ' : ''}${esc(d.week)} 주 AI 답변 기준이에요.</p>` + (li(d.in, '새로 추천된 곳') + li(d.out, '이번 주에 빠진 곳') || '<p>지난주와 추천한 곳이 같아요.</p>');
   }; load();
 }
 
@@ -204,7 +218,7 @@ if ($('signbox')) {
 if ($('board')) {
   const d = fromHash() || { n: '우리 여행', c: 'plain', f: [], w: ['far', 'sit', 'cold', 'wc'], r: [], a: '', k: '' }, onlyMeal = d.at === 'meal', key = 'day2:' + (d.p || '') + (d.d || '') + d.c + (onlyMeal ? `${d.n}${d.t || ''}` : ''), c = Object.assign({ log: [], good: [0, 0, 0], at: onlyMeal ? 'meal' : 'go' }, store.get(key)), by = d.a || WHO[d.c].by, all = [...new Set([...d.w.filter(w => !WORDS[w].meal), 'far', 'sit', 'cold', 'only'])], eat = [...new Set([...d.w.filter(w => WORDS[w].meal), 'cost', 'water', 'salty', 'taste', 'wait'])].filter(w => !(WHO[d.c].skip || []).includes(w)), q = w => say(w, d.c);
   $('dt').textContent = `${d.n} 벌점판`;
-  const keep = () => store.set(key, c), n = w => c.log.filter(x => x.w === w).length, total = () => c.log.length, fee = () => Math.max(0, Number($('fee').value) || 0);
+  const keep = () => { store.set(key, c); const v = rated(), n = d.m?.n; if (n) { const b = store.get('book') || {}; if (v) b[n] = { v, p: d.m.p, t: new Date().toISOString() }; else delete b[n]; store.set('book', b); } }, n = w => c.log.filter(x => x.w === w).length, total = () => c.log.length, fee = () => Math.max(0, Number($('fee').value) || 0);
   const mark = () => {
     if (!d.f.length && !d.m?.p) { $('mark').hidden = true; return; }
     if (!c.done) { $('hit').textContent = '여행이 끝나면 채점하세요'; $('miss').textContent = d.f.length ? `예보는 ${d.f.length}마디였어요. 말과 구간이 모두 맞으면 적중으로 세요.` : '예보는 조용한 밥상이었어요.'; $('grade').textContent = '여행 끝, 예보 채점하기'; return; }
@@ -229,4 +243,36 @@ if ($('board')) {
   $('grade').addEventListener('click', () => { if (c.done) { c.done = false; const all = store.get('tune') || {}; all[d.c] = c.before; store.set('tune', all); const ps = store.get('purse') || {}; if (c.purse) ps[d.c] = c.purse; else delete ps[d.c]; store.set('purse', ps); } else { c.before = tuneOf(d.c); c.purse = (store.get('purse') || {})[d.c]; c.done = true; } keep(); show(); });
   $('fee').addEventListener('input', show); show();
   $('res').addEventListener('click', () => { const top = [...all, ...eat].map(w => [w, n(w)]).sort((a, b) => b[1] - a[1])[0], r = c.done ? score(d.f, c.log, c.before) : null; copy(`${d.n} 결산\n${total() ? `${by} 금지어 ${total()}번, 벌금 ${won(total() * fee())}원\n가장 많이 나온 말 "${q(top[0])}" ${top[1]}번${r ? `\n예보 ${d.f.length}마디 중 ${r.hit.length}마디 적중` : ''}${rated() ? `\n${d.m?.n || '밥집'} 평가 ${rated()}` : ''}\n벌금은 저녁값에 보탭니다.` : `${by} 금지어 0번. 서약을 지키셨습니다.`}\n${new URL(root, location.href).href}`, $('ok')); });
+}
+
+if ($('plan')) {
+  const SAMPLE = '1일차\n오전: 성산일출봉에 올라 바다 풍경을 봅니다.\n점심: 우진해장국에서 고사리육개장\n오후: 우도 산책\n저녁: 흑돼지구이 식당 (1인 35,000원)\n\n2일차\n오전: 해운대 해변 산책\n점심: 금수복국 해운대본점\n오후: 감천문화마을 골목 구경\n저녁: 자갈치시장 회 식당';
+  let data = null, items = [], got = []; const who = () => $('who').value, t = store.get('trip'); if (isWho(t?.who)) $('who').value = t.who;
+  const load = async () => data ||= await loadInto(root + 'plan.json', { box: $('pnote'), retry: () => read(), isEmpty: d => !d.places?.length });
+  const draw = focus => {
+    const w = who(), c = WHO[w], month = Number(($('date').value || '2027-02-07').slice(5, 7)) - 1, p = Number((store.get('purse') || {})[w]) || 1;
+    got = dayPlan(items, { month, who: w, tune: tuneOf(w), purse: p }); const n = got.reduce((a, x) => a + x.w.length, 0), hard = got.filter(x => x.t === 'walk').sort((a, b) => b.w.length - a.w.length)[0], q = hard?.w.length ? quieter(hard.p, data.places, { month, who: w, rests: [], tune: tuneOf(w) }) : null, easy = q?.near && q.list.find(x => !got.some(g => g.p?.id === x.p.id));
+    $('day').hidden = false; $('psum').textContent = n ? `${c.name}, ${new Set(got.map(x => x.day)).size > 1 ? '이 일정에서' : '하루에'} ${n}마디` : '조용한 일정이에요';
+    $('pdiff').innerHTML = easy ? `가장 말이 많은 곳은 ${esc(josa(hard.p.name, '이에요', '예요'))}. <a href="${root}place/${easy.p.id}/?with=${w}">${esc(easy.p.name)}</a>${josa(easy.p.name, '으로', '로').slice(easy.p.name.length)} 바꾸면 ${hard.w.length}마디가 ${easy.n}마디가 돼요.` : hard?.w.length ? `가장 말이 많은 곳은 ${esc(josa(hard.p.name, '이에요', '예요'))}. 눌러서 쉬는 곳을 정해 두면 줄어요.` : '';
+    let day = 0; $('trip').innerHTML = got.map((x, i) => { const head = x.day !== day && got.at(-1).day > 1 ? `<h3>${day = x.day}일차</h3>` : '', cnt = x.w.length ? `<b class="n">${x.w.length}마디</b>` : '', qs = [...new Set(x.w)].map(k => `"${esc(say(k, w))}"`).join(' ');
+      if (x.t === 'walk') return `<li>${head}<a class="say" href="${root}place/${x.p.id}/?with=${w}">${esc(x.p.name)}</a>${cnt}<p>${qs || '조용할 것 같은 길이에요.'}</p><p>갔다 오면 ${won(x.p.meters)}m, 오르막 ${x.p.up}m예요. <a href="${esc(x.p.link)}">AI가 ${x.p.answers}번 추천한 곳</a></p>${x.climb || x.p.up < 25 ? '' : '<p class="do">일정에는 오르막 얘기가 없어요.</p>'}</li>`;
+      if (x.t === 'none') return `<li>${head}<span class="say">${esc(x.n)}</span><p>아직 길을 재지 않은 곳이라 예보하지 않았어요. 아래 되묻는 말에 넣어 뒀어요.</p></li>`;
+      return `<li>${head}<span class="say">${esc(x.n)}</span>${cnt}<p>${qs || (x.price ? '밥상 앞은 조용할 것 같아요.' : '값을 넣으면 예보할 수 있어요.')}</p>${x.m.tired >= 4 ? `<p>앞에서 이미 ${x.m.tired}마디가 나온 뒤예요. 10분만 기다려도 한마디 더 나와요.</p>` : ''}${x.e ? `<p><a href="${esc(x.e.l)}">AI가 ${x.e.c}번 추천한 집</a></p>` : ''}<label class="won">1인 가격 (원)<input type="number" min="0" step="1000" inputmode="numeric" data-i="${i}" value="${x.price || ''}" placeholder="일정에 값이 없어요"></label></li>`; }).join('');
+    const k = askBack(items), m = k.up.length + k.won.length + k.none.length; $('lack').hidden = false; $('lsum').textContent = m ? `이 일정에 빠진 것이 ${m}가지예요` : '계단과 밥값이 다 적힌 일정이에요';
+    $('lwhy').textContent = [k.up.length + k.none.length && `길 안내가 없는 곳 ${k.up.length + k.none.length}군데`, k.won.length && `값이 없는 식사 ${k.won.length}번`].filter(Boolean).join(', ') + (m ? '이에요. 아래 말을 AI에게 그대로 보내 보세요.' : ''); $('ask').textContent = k.text; $('ask').hidden = $('askcopy').hidden = !m;
+    if (focus) { $('psum').focus({ preventScroll: true }); $('day').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); }
+  };
+  const read = async () => { const v = $('plan').value.trim(); $('pnote').textContent = ''; if (!v) { $('pnote').textContent = '먼저 AI가 준 일정을 붙여 넣어 주세요.'; $('plan').focus(); return; } if (!await load()) return; items = readPlan(v, data); if (!items.length) { $('day').hidden = $('lack').hidden = true; $('pnote').textContent = '아는 장소나 식사를 찾지 못했어요. 장소 이름과 "점심", "저녁" 같은 말이 들어 있는지 봐 주세요.'; return; } $('pnote').textContent = ''; draw(true); };
+  $('read').addEventListener('click', read); $('sample').addEventListener('click', () => { $('plan').value = SAMPLE; read(); });
+  $('who').addEventListener('change', () => { store.set('trip', { ...store.get('trip'), who: who() }); if (items.length) draw(); }); $('date').addEventListener('change', () => { if (items.length) draw(); });
+  $('trip').addEventListener('change', e => { const i = e.target.dataset.i; if (i === undefined) return; items[i].price = Math.max(0, Number(e.target.value) || 0); draw(); $('trip').querySelector(`[data-i="${i}"]`).focus(); });
+  $('askcopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('ask').textContent); $('ok').textContent = '복사했어요. 일정을 짜 준 AI에게 붙여 넣으세요.'; } catch { $('ok').textContent = '복사가 막혀 있어요. 위 글을 길게 눌러 복사하세요.'; } });
+  $('psend').addEventListener('click', () => { const w = [...new Set(got.flatMap(x => x.w))].slice(0, 8); share('여행 서약서', '여행 가기 전에 지장 찍어 줘.', link('sign/', { v: 2, c: who(), f: [], n: '우리 여행', d: $('date').value, w: w.length ? w : ['far'], r: [], a: '', k: '' }), $('ok')); });
+}
+
+// 안 될 때 화면을 직접 겪어 보는 자리. 다른 화면과 같은 loadInto를 쓰고, 받는 함수만 바꿔 넣는다.
+if ($('trybox')) {
+  const ok = d => new Response(JSON.stringify(d)), get = { empty: async () => ok([]), slow: (u, o) => new Promise((yes, no) => { const t = setTimeout(() => fetch(u, o).then(yes, no), 5000); o.signal.addEventListener('abort', () => { clearTimeout(t); no(new Error('abort')); }); }), error: async () => new Response('', { status: 503 }), ok: fetch };
+  const run = async k => { const box = $('trybox'), d = await loadInto(root + 'places.json', { box, get: (u, o) => get[k](u, o), isEmpty: x => !x.length, retry: () => run('ok') }); if (d) box.innerHTML = `<p>${d.length}곳의 자료를 받았어요.</p>`; };
+  $('tries').addEventListener('click', e => { const k = e.target.closest('button')?.dataset.try; if (k) run(k); });
 }

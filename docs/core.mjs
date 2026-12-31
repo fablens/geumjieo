@@ -116,6 +116,16 @@ export const mealWhy = (w, m, who = 'plain', purse = 1) => ({
   water: `1인 ${won(m.price)}원이면 기준의 두 배가 넘어요. 이때부터는 계산을 먼저 해도 맛을 따지세요.`,
   taste: '밥과 국이 없는 음식이에요.', salty: '국물이 있는 음식이에요.', wait: `${m.wait}분을 기다려야 해요.`,
   hungry: `앞서 걸은 길에서 이미 ${m.tired}마디가 나온 뒤예요.`, seat: '바닥에 앉았다가 일어나야 하는 자리예요.' })[w].replace('이 말을 하신다고', WHO[who].group === '부모님' ? '이 말을 하신다고' : '이 말을 한다고').replace('따지세요', WHO[who].group === '부모님' ? '따지세요' : '따져요');
+export const lineOf = (who, purse = 1) => Math.round(PRICE * (WHO[who].purse || 1) * WHO[who].hold * purse / 100) * 100;
+// 밥상 그림. 값이 오르면 접시와 영수증이 늘고, 나온 말의 수에 따라 표정이 바뀐다.
+export function table2(price, words, who = 'plain') {
+  const c = WHO[who], two = c.group === '부모님', mood = Math.min(2, words.length), water = words.includes('water'), n = Math.min(7, 2 + Math.floor(price / 8000)), len = Math.min(92, 34 + price / 900);
+  const face = (x, y, col, hair, k) => `<g transform="translate(${x} ${y})"><path d="M-46 96Q-48 34 0 32Q48 34 46 96Z" fill="${col}"/>${hair === 'perm' ? '<path d="M-37 2a17 17 0 0 1 5-27a19 19 0 0 1 32-12a19 19 0 0 1 32 12a17 17 0 0 1 5 27Z" fill="#2b1019"/>' : ''}<circle r="32" fill="#ffd9bd"/>${hair === 'perm' ? '<path d="M-31-7Q-22-27 0-24Q22-27 31-7Q32-34 0-36Q-32-34-31-7Z" fill="#2b1019"/>' : hair === 'cap' ? '<path d="M-33-9H40L30-15Q24-38 0-38T-31-15Z" fill="#fff"/>' : '<path d="M-32-2Q-36-38 0-38Q36-38 32-4Q8-10-6-24Q-14-8-32-2Z" fill="#2b1019"/>'}<g stroke="#2b1019" stroke-width="3.5" stroke-linecap="round" fill="none"><path d="${mood ? `M-19-${3 + mood}L-7 ${mood * 2 - 3}M19-${3 + mood}L7 ${mood * 2 - 3}` : 'M-19-6Q-13-10-7-6M7-6Q13-10 19-6'}"/><path d="${mood === 0 || who === 'fine' ? 'M-11 13Q0 24 11 13' : mood === 1 ? 'M-9 17H9' : 'M-11 21Q0 10 11 21'}"/></g><circle cx="-12" cy="4" r="2.8" fill="#2b1019"/><circle cx="12" cy="4" r="2.8" fill="#2b1019"/>${water && k ? '<path d="M44 78L62 34" stroke="#ffd9bd" stroke-width="13" stroke-linecap="round"/><path d="M52-2H78L74 34H56Z" fill="#fff" opacity=".55"/><path d="M53.500 10H76.500L74 34H56Z" fill="#59c3e8"/>' : ''}</g>`;
+  const dish = i => { const x = 195 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 44 + (n % 2 ? 0 : 22), f = ['#fff', '#59c3e8', '#c2185b', '#ffd83d'][i % 4]; return `<ellipse cx="${x}" cy="181" rx="19" ry="7" fill="#fff"/><path d="M${x - 13} 179Q${x} 162 ${x + 13} 179Z" fill="${f === '#fff' ? '#8e0f42' : f}"/>`; };
+  return `${two ? face(120, 100, '#ffd83d', 'perm', 1) + face(262, 98, '#59c3e8', 'cap', 0) : face(195, who === 'kid' ? 112 : 98, who === 'kid' ? '#ffd83d' : '#59c3e8', 'bob', 1)}
+<path d="M-900 184H1290V240H-900Z" fill="#8e0f42"/><path d="M-900 184H1290V192H-900Z" fill="#fff" opacity=".9"/>${Array.from({ length: n }, (_, i) => dish(i)).join('')}
+<g transform="translate(340 150)"><path d="M-30 0H30V${len}l-6-5-6 5-6-5-6 5-6-5-6 5-6-5-6 5-6-5-6 5Z" fill="#fff"/><g stroke="#2b1019" stroke-width="2" opacity=".45">${Array.from({ length: Math.floor((len - 26) / 9) }, (_, i) => `<path d="M-22 ${28 + i * 9}H${i % 2 ? 6 : 14}"/>`).join('')}</g><text y="19" text-anchor="middle" font-size="14" fill="#2b1019">${price ? won(price) : '?'}</text></g>`;
+}
 export const verdict = (good, bad) => !good && !bad ? '' : !bad ? '다시 모시고 갈 집' : good >= bad ? '한 번은 더 가 볼 집' : '집밥이 이긴 집';
 export const minutes = (p, who) => { const l = WHO[who].legs; return Math.round((p.meters / 50 + p.up / 10) * (l > 1 ? 1.3 : l < 1 ? .8 : 1)); };
 export const leg = u => u > 1.5 ? 'meal' : u < .47 ? 'go' : u <= .53 ? 'there' : 'back';
@@ -164,3 +174,44 @@ export function score(f, log, before = 1) {
 }
 export const pack = o => { const b = new TextEncoder().encode(JSON.stringify(o)); let s = ''; b.forEach(c => s += String.fromCharCode(c)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 export const unpack = s => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))));
+
+// AI 답변 읽기. 빌드가 GenRank.com 답변을 셀 때와 브라우저가 붙여 넣은 일정을 읽을 때 같은 규칙을 쓴다.
+export const CLIMB = /계단(?!식)|오르막|가파르|가파른|경사(?!롭)|무릎/;
+const WON = /(\d+)만\s?(?:(\d+)천)?\s?원|(\d{1,3}(?:,\d{3})+|\d{4,6})\s?원|(\d+)천\s?원/g; export const bare = s => s.replace(/\s|[*_`]/g, ''), root = s => bare(s.replace(/\([^)]*\)/g, '')).replace(/(본점|직영점|점)$/, '');
+export const wons = t => [...t.matchAll(WON)].map(m => m[1] ? m[1] * 1e4 + (m[2] || 0) * 1e3 : m[3] ? +m[3].replace(/,/g, '') : m[4] * 1e3);
+const KIND = [['west', /파스타|피자|버거|이탈|스시|초밥|라멘|돈가스|돈까스|오마카세|비스트로|키친|샤오|쌤쌤쌤|만게츠|쿠촐로|쇼니노|베이커리|카페|빵|훠궈|마라|우육면/], ['noodle', /국수|칼국수|냉면|밀면|막국수|옹심이/], ['soup', /국밥|해장국|설농탕|설렁탕|곰탕|탕|순두부|찌개|복국|콩나물|동화가든|현대옥|삼백집|왱이집|순댓국|순대/], ['sea', /횟집|회센터|활어|해물|게장|전복|생선|우럭|문어|낙지|물회|조개|장어|포차|포장마차|해녀|고등어|선장/], ['meat', /갈비|고기|돼지|숯불|불고기|정육|곱창|양대창|족발|닭|구이|돈사돈|금돈가|몽탄|남영돈|소금구이|한우|가보정/]];
+export const kindOf = n => KIND.find(([, r]) => r.test(n))?.[0] || 'rice';
+const MEAL = /아침(?!고요)|점심|저녁|식사|맛집|식당/, DAY = /(\d+)\s*일\s*차|day\s*(\d+)|(첫|둘|셋|넷)째\s*날/i, NTH = { 첫: 1, 둘: 2, 셋: 3, 넷: 4 };
+// 일정 글을 차례대로 읽어 길을 재 둔 곳, 식사, 길을 모르는 곳으로 나눈다. 긴 이름부터 찾아 '해운대암소갈비집'을 해운대로 읽지 않는다.
+export function readPlan(text, { places, eats, others }) {
+  const names = [...places.flatMap(p => p.as.map(n => ({ n, p }))), ...eats.map(e => ({ n: e.r, e })), ...others.map(n => ({ n, o: n }))].sort((a, b) => b.n.length - a.n.length), out = [], seen = new Set(); let day = 1;
+  for (const raw of text.slice(0, 12000).split('\n')) {
+    const h = raw.match(DAY); if (h) day = Number(h[1] || h[2]) || NTH[h[3]] || day;
+    let l = bare(raw.replace(/\]\([^)]*\)/g, ']')); if (!l) continue; const line = l, got = [];
+    for (const x of names) { const i = l.indexOf(x.n); if (i < 0) continue; got.push({ i, x }); l = l.slice(0, i) + '\u0001'.repeat(x.n.length) + l.slice(i + x.n.length); }
+    got.sort((a, b) => a.i - b.i); const ate = got.some(g => g.x.e);
+    got.forEach(({ i, x }, k) => {
+      const key = x.p?.id || x.n, part = line.slice(i, got[k + 1]?.i), had = out.find(o => o.key === key);
+      if (x.p) { if (had) had.climb ||= CLIMB.test(line); else out.push({ t: 'walk', key, day, p: x.p, climb: CLIMB.test(line) }); }
+      else if (x.e) { if (had) had.price ||= each(part); else out.push({ t: 'meal', key, day, n: x.e.n, e: x.e, kind: kindOf(x.e.n), price: each(part) }); }
+      else if (!had) out.push({ t: 'none', key, day, n: x.o });
+    });
+    if (!ate && MEAL.test(line) && !/^#/.test(line)) { const n = raw.replace(/\([^)]*\)|[*#_`|]|^\s*[-\d.]+\s*/g, ' ').replace(/\s+/g, ' ').trim().replace(/\s*:\s*/, ' ').slice(0, 32), key = 'm' + day + n; if (n && !seen.has(key)) { seen.add(key); out.push({ t: 'meal', key, day, n, kind: kindOf(line), price: each(line) }); } }
+  }
+  return out;
+}
+const each = t => { const w = wons(t)[0] || 0, m = t.match(/([2-9])인(?!분에)/); return m && w ? Math.round(w / m[1]) : w; };
+// 일정 하루치 예보. 같은 날 앞에서 나온 말의 수가 다음 식사의 피로가 된다.
+export function dayPlan(items, { month, who, tune = 1, purse = 1 }) {
+  let day = 0, tired = 0;
+  return items.map(x => {
+    if (x.day !== day) { day = x.day; tired = 0; }
+    if (x.t === 'walk') { const ev = walk(x.p, { month, who, rests: [], tune }); tired += ev.length; return { ...x, w: ev.map(e => e.w) }; }
+    if (x.t === 'meal') { const m = { price: x.price, kind: x.kind, wait: x.wait || 0, tired }; return { ...x, m, w: meal(m, who, purse) }; }
+    return { ...x, w: [] };
+  });
+}
+export function askBack(items) {
+  const up = items.filter(x => x.t === 'walk' && !x.climb).map(x => x.p.name), none = items.filter(x => x.t === 'none').map(x => x.n), won0 = items.filter(x => x.t === 'meal' && !x.price).map(x => x.n);
+  return { up, none, won: won0, text: ['이 일정을 부모님과 가려고 해. 아래를 채워서 다시 알려 줘. 모르는 건 모른다고 써 줘.', up.length + none.length && `- ${[...up, ...none].join(', ')}: 걷는 거리, 계단과 오르막, 중간에 앉을 곳과 화장실`, won0.length && `- ${won0.join(', ')}: 1인 가격, 예약이 되는지, 의자 자리가 있는지`, '- 많이 걷는 곳 바로 다음에는 기다리지 않고 앉을 수 있는 식사를 넣어 줘.'].filter(Boolean).join('\n') };
+}

@@ -2,7 +2,7 @@
 import { readFile, writeFile, mkdir, cp } from 'node:fs/promises';
 import { execFile } from 'node:child_process'; import { promisify } from 'node:util'; import { tmpdir } from 'node:os';
 import { scene, table2, walk, esc } from '../src/core.mjs';
-const run = promisify(execFile), chrome = process.env.CHROME || 'google-chrome', list = JSON.parse(await readFile('data/og.json', 'utf8'));
+const run = promisify(execFile), chrome = process.env.CHROME || 'google-chrome', only = process.argv.slice(2), list = JSON.parse(await readFile('data/og.json', 'utf8')).filter(o => !only.length || only.includes(o.id)); // npm run og -- vote 처럼 몇 장만 다시 찍을 수 있다
 await mkdir('og', { recursive: true }); await mkdir('docs/og', { recursive: true });
 const one = async o => {
   const f = `${tmpdir()}/og-${o.id}.html`, ev = walk(o.p, { month: 1, who: o.w || 'plain' });

@@ -1,5 +1,5 @@
 import { loadInto } from './load.mjs';
-import { atHome, between, lineOf, table2, walk, suggest, scene, plan, reason, tipOf, quieter, meal, mealWhy, verdict, GOOD, PRICE, place, stairAt, minutes, won, WORDS, WHO, isWho, say, QUIZ, typeOf, LEG, leg, score, josa, esc, pack, unpack, readPlan, readList, isList, askList, dayPlan, askBack } from './core.mjs';
+import { atHome, between, lineOf, table2, walk, suggest, scene, plan, reason, tipOf, quieter, meal, mealWhy, verdict, GOOD, PRICE, place, stairAt, minutes, won, WORDS, WHO, isWho, say, QUIZ, typeOf, LEG, leg, score, josa, esc, pack, unpack, readPlan, readList, isList, askList, dayPlan, askBack, readPoll, mergeVotes, tally } from './core.mjs';
 const $ = i => document.getElementById(i), root = document.documentElement.dataset.root;
 const store = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* 저장이 막힌 브라우저에서도 화면은 그대로 쓴다 */ } } };
 const copy = async (text, note) => { try { await navigator.clipboard.writeText(text); note.textContent = '복사했어요. 가족 단톡방에 붙여 넣으세요.'; } catch { note.textContent = '복사가 막혀 있어요. 아래 글을 길게 눌러 복사하세요.'; const p = document.createElement('p'); p.className = 'raw'; p.textContent = text; note.after(p); } };
@@ -312,7 +312,7 @@ if ($('plan')) {
     $('trip').className = 'words trip pick'; $('trip').innerHTML = items.map((x, i) => { const d = x.price - line; return `<li><div><span class="say">${esc(x.n)}</span><p${x.cheap && !x.price ? ' class="do"' : ''}>${!x.price ? x.cheap ? '싸다고만 적혀 있고 얼마인지는 없어요.' : '값이 없어요.' : !d ? '우리 집 기준과 같은 값이에요.' : `우리 집 기준보다 ${won(Math.abs(d))}원 ${d < 0 ? '아래' : '위'}예요.`}${x.e ? ` <a href="${esc(x.e.l)}">AI가 ${x.e.c}번 추천</a>` : ''}</p></div><label class="won">1인 (원)<input type="number" min="0" step="1000" inputmode="numeric" data-i="${i}" value="${x.price || ''}" placeholder="모름" aria-label="${esc(x.n)} 1인 가격 (원)"></label></li>`; }).join('');
     if (none) $('pdiff').insertAdjacentHTML('beforeend', ' <a href="#lack">빠진 값 되묻기</a>');
     $('lsum').textContent = none ? `값이 없는 ${none}곳, AI에게 다시 물어보세요` : '모든 식당의 값을 알아요'; $('lwhy').textContent = none ? `아래 말을 보내고, 받은 답을 위 칸에 다시 붙여 넣으면 ${c.name} 기준으로 바로 다시 읽어요. 가기 전에는 식당에 전화로 한 번 더 확인하세요.` : '가기 전에는 식당에 전화로 한 번 더 확인하세요.';
-    $('ask').textContent = askList(items, line, mate(w)); $('ask').hidden = $('askcopy').hidden = !none; $('psend').textContent = '식당 후보 보내기';
+    $('ask').textContent = askList(items, line, mate(w)); $('ask').hidden = $('askcopy').hidden = !none; $('psend').textContent = '식구들과 투표로 고르기';
     if (focus) jump();
   };
   const draw = focus => {
@@ -335,7 +335,39 @@ if ($('plan')) {
   $('who').addEventListener('change', () => { store.set('trip', { ...store.get('trip'), who: who() }); if (items.length) draw(); }); $('date').addEventListener('change', () => { if (items.length) draw(); });
   $('trip').addEventListener('change', e => { const i = e.target.dataset.i; if (i === undefined) return; items[i].price = Math.max(0, Number(e.target.value) || 0); draw(); $('trip').querySelector(`[data-i="${i}"]`).focus(); });
   $('askcopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('ask').textContent); $('ok').textContent = '복사했어요. 답을 준 AI에게 붙여 넣으세요.'; } catch { $('ok').textContent = '복사가 막혀 있어요. 위 글을 길게 눌러 복사하세요.'; } });
-  $('psend').addEventListener('click', () => { if (list) return share('식당 후보', `${mate(who())} 갈 식당 후보예요. 어디가 좋아요?\n${items.slice(0, 15).map((x, i) => `${i + 1}. ${x.n}${x.price ? ` (1인 ${won(x.price)}원)` : ''}`).join('\n')}`, location.href.split(/[?#]/)[0], $('ok')); const w = [...new Set(got.flatMap(x => x.w))].slice(0, 8); share('여행 서약서', '여행 가기 전에 지장 찍어 줘.', link('sign/', { v: 2, c: who(), f: [], n: '우리 여행', d: $('date').value, w: w.length ? w : ['far'], r: [], a: '', k: '' }), $('ok')); });
+  $('psend').addEventListener('click', () => { if (list) { store.set('cand', { w: who(), c: items.slice(0, 16).map(x => [x.n.slice(0, 30), x.price || 0]) }); location.href = root + 'vote/'; return; } const w = [...new Set(got.flatMap(x => x.w))].slice(0, 8); share('여행 서약서', '여행 가기 전에 지장 찍어 줘.', link('sign/', { v: 2, c: who(), f: [], n: '우리 여행', d: $('date').value, w: w.length ? w : ['far'], r: [], a: '', k: '' }), $('ok')); });
+}
+
+// 가족 투표. 후보를 고르는 화면과 표를 던지는 화면이 한 쪽에 있고, 주소 뒤에 투표가 붙어 있으면 표부터 보여 준다.
+if ($('ballot')) {
+  const T = JSON.parse($('towns').textContent), MAX = 8, uid = () => [...crypto.getRandomValues(new Uint8Array(8))].map(x => (x % 36).toString(36)).join(''); let rows = [], P = null, me = null, own = null, pick = null;
+  const num = v => Math.min(999999, Math.max(0, Math.round(Number(v)) || 0)), on = () => rows.filter(x => x.on && x.n.trim());
+  const count = () => { const n = on().length; $('vcount').textContent = n < 2 ? '두 곳부터 투표할 수 있어요.' : n > MAX ? `${n}곳을 골랐어요. ${MAX}곳까지만 보낼 수 있어요.` : `${n}곳으로 투표해요. "집에서 먹기"는 늘 같이 들어가요.`; $('vmake').disabled = n < 2 || n > MAX; };
+  const edit = () => { $('vrows').innerHTML = rows.map((x, i) => `<li><label class="tick"><input type="checkbox" data-on="${i}"${x.on ? ' checked' : ''}><span>${esc(x.n)}${x.c ? `<small>AI가 ${x.c}번 추천</small>` : ''}</span></label><input type="number" min="0" step="1000" inputmode="numeric" data-won="${i}" value="${x.p || ''}" placeholder="1인 값" aria-label="${esc(x.n)} 1인 가격 (원)"></li>`).join(''); count(); };
+  const add = (n, p, o = {}) => { n = n.replace(/\s+/g, ' ').trim().slice(0, 30); if (!n) return false; const had = rows.find(x => x.n === n); if (had) had.on = true; else rows.push({ n, p: num(p), on: on().length < MAX, ...o }); return true; };
+  const save = () => store.set('vote:' + P.i, { b: P.b, me: own }), url = () => link('vote/', { i: P.i, c: P.c, w: P.w, b: P.b }), mine = () => P.b[me];
+  const draw = () => {
+    const t = tally(P), v = mine(), home = t.top.length === 1 && t.top[0].k === -1;
+    $('vhead').textContent = !t.all ? '어디서 먹을까요?' : t.top.length > 1 ? `${t.top.map(x => x.n).join(', ')}${josa(t.top.at(-1).n, '이', '가').slice(t.top.at(-1).n.length)} ${t.max}표로 같아요` : home ? `지금은 집밥이 ${t.max}표로 이기고 있어요` : `지금은 ${josa(t.top[0].n, '이', '가')} ${t.max}표로 앞서요`;
+    $('vsub').textContent = t.all ? `${t.all}명이 골랐어요. 단톡방에 올라온 다른 식구의 링크도 누르면 표가 합쳐져요.` : '하나를 고르고 단톡방에 알리면 돼요. 가입은 없어요.';
+    $('vopts').innerHTML = t.rows.map(x => `<button type="button" data-k="${x.k}" aria-pressed="${pick === x.k}"><span>${x.k < 0 ? '"이 돈이면 집에서 먹지"' : esc(x.n)}<small>${x.k < 0 ? '집에서 먹기에 한 표' : x.v ? `1인 ${won(x.v)}원` : '값은 아직 몰라요'}${x.who.length ? `, ${x.who.map(esc).join(', ')}` : ''}</small></span>${x.who.length ? `<b>${x.who.length}표</b>` : ''}</button>`).join('');
+    $('vsend').textContent = v ? '바꿔서 다시 알리기' : '고르고 단톡방에 알리기'; $('vjust').textContent = t.all ? '지금까지 모인 표 보내기' : '안 고르고 링크만 보내기';
+    const w = t.top.length === 1 && !home ? t.top[0] : null; $('vwin').hidden = !t.top.length; if (w) { $('vgo').hidden = false; $('vgo').href = link('day/', { v: 2, c: P.w, n: w.n, at: 'meal', m: { n: w.n, p: w.v }, f: [], w: [], r: [], a: '', k: '', t: P.i }); } else $('vgo').hidden = true;
+    $('vwint').textContent = w ? `${josa(w.n, '으로', '로')} 정했다면 전화로 값과 자리를 한 번 확인하세요. 먹고 나면 식사 평가를 남길 수 있어요.` : home ? '집밥이 이겼어요. 장은 누가 볼지 정해 보세요.' : '표가 같아요. 아직 안 고른 식구에게 링크를 보내세요.';
+  };
+  const open = d => { P = d; const had = store.get('vote:' + d.i) || {}, old = readPoll({ i: d.i, c: d.c, b: had.b }); P.b = mergeVotes(old?.b, d.b); me = own = typeof had.me === 'string' && /^[a-z0-9]{8}$/.test(had.me) ? had.me : uid(); pick = mine() ? mine()[1] : null; $('vname').value = mine()?.[0] || ''; $('make').hidden = true; $('ballot').hidden = false; $('vok').textContent = ''; save(); draw(); };
+  const start = () => { const raw = location.hash.slice(1); let d = null; if (raw) try { d = readPoll(unpack(raw)); } catch { /* 아래에서 알려 준다 */ } if (d) return open(d); P = null; $('ballot').hidden = true; $('make').hidden = false; $('vbad').hidden = !raw; };
+  const c = store.get('cand'); if (Array.isArray(c?.c)) { const list = c.c.filter(x => Array.isArray(x) && typeof x[0] === 'string'), first = new Set([...list.filter(x => x[1]), ...list.filter(x => !x[1])].slice(0, 5)); list.forEach(x => rows.push({ n: x[0].slice(0, 30), p: num(x[1]), on: first.has(x) })); if (isWho(c.w)) $('vwho').value = c.w; if (rows.length) $('vfrom').hidden = false; } edit(); start(); addEventListener('hashchange', start);
+  $('vtown').addEventListener('change', () => { const t = T[$('vtown').value]; if (!t) return; rows = rows.filter(x => !x.c); $('vq').hidden = false; $('vql').href = t.l; t.c.forEach(([n, k]) => add(n, 0, { c: k })); edit(); });
+  $('vadd').addEventListener('submit', e => { e.preventDefault(); if (add($('vn').value, $('vp').value)) { $('vn').value = $('vp').value = ''; edit(); } $('vn').focus(); });
+  $('vrows').addEventListener('change', e => { const { on: o, won: w } = e.target.dataset; if (o !== undefined) { rows[o].on = e.target.checked; count(); } else if (w !== undefined) rows[w].p = num(e.target.value); });
+  $('vmake').addEventListener('click', () => { const d = readPoll({ i: uid(), c: on().map(x => [x.n, x.p]), w: $('vwho').value, b: {} }); if (!d) return; history.pushState(null, '', '#' + pack(d)); open(d); $('vhead').focus({ preventScroll: true }); $('ballot').scrollIntoView(); });
+  $('vopts').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; pick = Number(b.dataset.k); $('vopts').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); $('vok').textContent = ''; });
+  const tell = text => share('가족 투표', text, url(), $('vok'));
+  $('vsend').addEventListener('click', () => { if (pick === null) { $('vok').textContent = '먼저 한 곳을 골라 주세요.'; return; } const n = $('vname').value.trim().slice(0, 12) || '이름 없는 식구'; P.b[me] = [n, pick, (mine()?.[2] || 0) + 1]; save(); history.replaceState(null, '', url()); const t = tally(P), text = `${n}: ${pick < 0 ? '"이 돈이면 집에서 먹지" (집밥에 한 표)' : `${P.c[pick][0]}에 한 표`}\n지금 ${t.all}명이 골랐어요. 눌러서 고르세요.`; if (me !== own) { me = own; pick = mine() ? mine()[1] : null; $('vname').value = mine()?.[0] || ''; } draw(); tell(text); });
+  $('vjust').addEventListener('click', () => { const t = tally(P); tell(t.all ? `지금까지 ${t.all}명이 골랐어요.\n${t.rows.filter(x => x.who.length).map(x => `${x.n} ${x.who.length}표`).join('\n')}\n눌러서 고르세요.` : `${/부모님/.test(WHO[P.w].name) ? '부모님과' : josa(WHO[P.w].name, '과', '와')} 어디서 먹을까요? ${P.c.length}곳 가운데 하나 골라 주세요.`); });
+  $('vother').addEventListener('click', () => { me = uid(); pick = null; $('vname').value = ''; save(); draw(); $('vok').textContent = '다른 식구가 이어서 고를 수 있어요. 이름을 적고 하나를 고르세요.'; $('vname').focus(); });
+  $('vnew').addEventListener('click', () => { history.pushState(null, '', location.pathname); start(); });
 }
 
 // 안 될 때 화면을 직접 겪어 보는 자리. 다른 화면과 같은 loadInto를 쓰고, 받는 함수만 바꿔 넣는다.

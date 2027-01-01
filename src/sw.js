@@ -1,5 +1,5 @@
 // 한 번 연 화면은 인터넷이 끊겨도 열린다. 늘 새 것을 먼저 받고, 받지 못하거나 4초 넘게 멈춰 있을 때만 담아 둔 것을 쓴다.
-const BOX = 'geumjieo-1', WAIT = 4000, FIRST = ['./', 'plan/', 'meal/', 'day/', 'sign/', 'style.css', 'app.js', 'core.mjs', 'load.mjs', 'places.json', 'plan.json', 'latest.json', 'icon.svg'];
+const BOX = 'geumjieo-2', WAIT = 4000, FIRST = ['./', 'plan/', 'meal/', 'day/', 'sign/', 'vote/', 'style.css', 'app.js', 'core.mjs', 'load.mjs', 'places.json', 'plan.json', 'latest.json', 'icon.svg'];
 const mine = u => u.startsWith(self.registration.scope), font = u => /^https:\/\/fonts\.(googleapis|gstatic)\.com\//.test(u);
 const keep = async (q, r) => { if (r.ok) await (await caches.open(BOX)).put(q, r); };
 self.addEventListener('install', e => e.waitUntil(caches.open(BOX).then(c => c.addAll(FIRST)).then(() => self.skipWaiting())));

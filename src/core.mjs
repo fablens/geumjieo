@@ -248,3 +248,18 @@ export function askBack(items, with1 = '부모님과') {
   const up = items.filter(x => x.t === 'walk' && !x.climb).map(x => x.p.name), none = items.filter(x => x.t === 'none').map(x => x.n), won0 = items.filter(x => x.t === 'meal' && !x.price).map(x => x.n);
   return { up, none, won: won0, text: [`이 일정을 ${with1} 가려고 해. 아래를 채워서 다시 알려 줘. 모르는 건 모른다고 써 줘.`, up.length + none.length && `- ${[...up, ...none].join(', ')}: 걷는 거리, 계단과 오르막, 중간에 앉을 곳과 화장실`, won0.length && `- ${won0.join(', ')}: 1인 가격, 예약이 되는지, 의자 자리가 있는지`, '- 많이 걷는 곳 바로 다음에는 기다리지 않고 앉을 수 있는 식사를 넣어 줘.'].filter(Boolean).join('\n') };
 }
+
+// 가족 투표. 서버가 없어서 후보와 표가 모두 링크 안에 있다. 링크 여러 개를 연 기기에서 표를 합치고, 같은 사람의 표는 나중에 고친 것(r이 큰 것)만 남긴다.
+// 투표 { i: 투표 이름표, c: [[식당, 1인 값]], w: 같이 가는 사람, b: { 사람 이름표: [이름, 고른 번호, 고친 횟수] } }. 고른 번호 -1은 집밥.
+const ID = /^[a-z0-9]{4,12}$/;
+export function readPoll(d) {
+  if (!d || typeof d !== 'object' || !ID.test(d.i) || !Array.isArray(d.c)) return null;
+  const c = d.c.filter(x => Array.isArray(x) && typeof x[0] === 'string' && x[0].trim()).slice(0, 8).map(([n, p]) => [n.trim().slice(0, 30), Math.min(999999, Math.max(0, Math.round(Number(p)) || 0))]); if (c.length !== d.c.length || c.length < 2) return null;
+  const b = {}; for (const [k, v] of Object.entries(d.b && typeof d.b === 'object' ? d.b : {}).slice(0, 20)) if (ID.test(k) && Array.isArray(v) && typeof v[0] === 'string' && Number.isInteger(v[1]) && v[1] >= -1 && v[1] < c.length) b[k] = [v[0].trim().slice(0, 12) || '이름 없는 식구', v[1], Math.min(999, Math.max(1, Math.round(Number(v[2])) || 1))];
+  return { i: d.i, c, w: isWho(d.w) ? d.w : 'plain', b };
+}
+export function mergeVotes(a = {}, b = {}) { const out = { ...a }; for (const [k, v] of Object.entries(b)) if (!Object.hasOwn(out, k) || v[2] > out[k][2] || (v[2] === out[k][2] && JSON.stringify(v) > JSON.stringify(out[k]))) out[k] = v; return out; }
+export function tally(p) {
+  const rows = [...p.c.map(([n, v], k) => ({ k, n, v })), { k: -1, n: '집에서 먹기', v: 0 }].map(x => ({ ...x, who: Object.values(p.b).filter(v => v[1] === x.k).map(v => v[0]) })), max = Math.max(...rows.map(x => x.who.length)), top = max ? rows.filter(x => x.who.length === max) : [];
+  return { rows, max, top, all: Object.keys(p.b).length };
+}

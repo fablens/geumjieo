@@ -289,7 +289,7 @@ if ($('board')) {
     $('leg').hidden = onlyMeal; $('tohome').hidden = !c.done; if (onlyMeal) $('dayhow').textContent = '드시면서 나온 말을 누르세요. 껐다 켜도 이 기기에 남아 있어요.'; $('leg').innerHTML = Object.entries(LEG).map(([k, t]) => `<button type="button" data-leg="${k}" aria-pressed="${c.at === k}">${t}</button>`).join('');
     const food = c.at === 'meal';
     $('board').innerHTML = (food ? GOOD.map((t, i) => `<li><button type="button" class="good" data-good="${i}"><span>"${t}"</span><b>${c.good[i]}</b></button><button type="button" class="minus" data-less="${i}" aria-label="${t} 하나 빼기">빼기</button></li>`).join('') : '') + (food ? eat : all).map(w => `<li><button type="button" data-w="${w}"><span>"${esc(q(w))}"</span><b>${n(w)}</b></button><button type="button" class="minus" data-m="${w}" aria-label="${esc(q(w))} 하나 빼기">빼기</button></li>`).join('');
-    $('tot').textContent = total() ? `지금까지 ${total()}번, 모인 벌금은 ${won(total() * fee())}원이에요` : '아직 한 번도 안 나왔어요'; const v = rated(); $('eatmark').textContent = food || v ? `${d.m?.n || '오늘 밥집'}: ${v || '들은 말을 눌러서 평가해 주세요'}` : ''; mark();
+    $('tot').textContent = total() ? `지금까지 ${total()}번, 모인 벌금은 ${won(total() * fee())}원이에요` : '금지어는 아직 안 나왔어요'; const v = rated(); $('eatmark').textContent = food || v ? `${d.m?.n || '오늘 밥집'}: ${v || '들은 말을 눌러서 평가해 주세요'}` : ''; mark();
   };
   $('leg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; c.at = b.dataset.leg; keep(); show(); $('leg').querySelector(`[data-leg=${c.at}]`).focus(); });
   $('board').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const w = b.dataset.w, m = b.dataset.m, g = b.dataset.good ?? b.dataset.less; if (g !== undefined) { c.good[g] = Math.max(0, c.good[g] + (b.dataset.good !== undefined ? 1 : -1)); apply(); keep(); show(); $('board').querySelector(`[data-${b.dataset.good !== undefined ? 'good' : 'less'}="${g}"]`).focus(); return; } if (w) { c.log.push({ w, s: c.at }); navigator.vibrate?.(40); } else { const i = c.log.findLastIndex(x => x.w === m); if (i >= 0) c.log.splice(i, 1); } apply(); keep(); show(); $('board').querySelector(w ? `[data-w=${w}]` : `[data-m=${m}]`).focus(); });
@@ -299,7 +299,7 @@ if ($('board')) {
 }
 
 if ($('plan')) {
-  const SAMPLE = '1일차\n오전: 성산일출봉에 올라 바다 풍경을 봅니다.\n점심: 우진해장국에서 고사리육개장\n오후: 우도 산책\n저녁: 흑돼지구이 식당 (1인 35,000원)\n\n2일차\n오전: 해운대 해변 산책\n점심: 금수복국 해운대본점\n오후: 감천문화마을 골목 구경\n저녁: 자갈치시장의 가성비 좋은 회 식당';
+  const SAMPLE = '1일차\n오전: 성산일출봉에 올라 바다 풍경을 봅니다.\n점심: 고사리육개장 파는 해장국집\n오후: 우도 산책\n저녁: 흑돼지구이 식당 (1인 35,000원)\n\n2일차\n오전: 해운대 해변 산책\n점심: 해운대암소갈비집\n오후: 감천문화마을 골목 구경\n저녁: 자갈치시장의 가성비 좋은 회 식당';
   let data = null, items = [], got = [], list = false; const who = () => $('who').value, t = store.get('trip'); if (isWho(t?.who)) $('who').value = t.who;
   const load = async () => data ||= await loadInto(root + 'plan.json', { box: $('pnote'), retry: () => read(), isEmpty: d => !d.places?.length });
   const mate = w => /부모님/.test(WHO[w].name) ? '부모님과' : josa(WHO[w].name, '과', '와');

@@ -194,6 +194,26 @@ const KIND = [['west', /파스타|피자|버거|이탈|스시|초밥|라멘|돈�
 export const kindOf = n => KIND.find(([, r]) => r.test(n))?.[0] || 'rice';
 const MEAL = /아침(?!고요)|점심|저녁|식사|맛집|식당/, DAY = /(\d+)\s*일\s*차|day\s*(\d+)|(첫|둘|셋|넷)째\s*날/i, NTH = { 첫: 1, 둘: 2, 셋: 3, 넷: 4 };
 // 일정 글을 차례대로 읽어 길을 재 둔 곳, 식사, 길을 모르는 곳으로 나눈다. 긴 이름부터 찾아 '해운대암소갈비집'을 해운대로 읽지 않는다.
+// 끼니로 시작하는 줄, 문장으로 끝나는 줄. "식당을 더 좁혀 드릴게요" 같은 안내 문장을 식사로 세지 않으려고 본다.
+const TIME = /^[^가-힣]*(?:\d+일차)?[^가-힣]*(?:오전|오후)?(?:아침|점심|저녁)/, SAID = /[요다죠까](?:[.!?…)\]"”]|$)/;
+const NOTE = /^(?:강점|특징|위치|주소|메뉴|대표|가격|값|영업|운영|추천|주차|참고|팁|예산|분위기|전화|평점|장점|단점|이유|휴무|예약|웨이팅|한 ?줄|포인트|주의|선택|요약|지역|시간|방문|기타|결론|맛|검색|출처|꿀팁|후기|리뷰|인원|동행)/, GROUP = /맛집|음식|요리|종류|식당가|먹거리|별로|코스|간식|디저트|분이라면|싶다면|원하면|때$|경우|다면|주변|근처|쪽에서|일대|구역|지역|동네|거리$|골목|환경|시설|동선|선호|명물|한 끼|그 외|류$|^.{1,3}동$|^(?:구분|[한중일양]식|한정식|특색.*|.*\d가|닭구이|(?:돼지|콩나물|소머리)?국밥|(?:전주|현지식 )?비빔밥|고기국수|흑돼지|닭갈비|버거|갈치조림|순두부|막국수|칼국수|냉면|밀면|물회|해산물|서대회)$/;
+// 식당 목록으로 적힌 답을 읽는다. 아는 식당이 아니어도 목록 줄의 굵은 글씨나 쌍점 앞을 이름으로 보고, 값은 다음 식당이 나오기 전까지 찾는다.
+export function readList(text, { eats }) {
+  const known = eats.slice().sort((a, b) => b.r.length - a.r.length), out = [], put = (n, e, t) => { const key = root(n); let x = out.find(o => o.key === key || e && o.e === e); if (!x) out.push(x = { t: 'meal', key, day: 1, n: n.trim(), e, kind: kindOf(n), price: 0, cheap: false }); x.price ||= each(t); x.cheap ||= CHEAP.test(t); return x; };
+  let now = null, free = false;
+  for (const raw of text.slice(0, 12000).split('\n')) {
+    const flat = raw.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/https?:\S+/g, ''), l = bare(flat); if (!l) continue;
+    const item = flat.match(/^\s*(?:#+\s*)?(?:[-*•·]|\d+[.)]|[①-⑳])\s+(.+)/), head = item && /^\s*#/.test(flat), cell = flat.match(/^\s*\|\s*([^|]+?)\s*\|/)?.[1], rest = (item?.[1] || (cell && !/^[-:]+$|식당|이름|상호|가게/.test(cell.trim()) ? cell + ': ' : '')).trim(), bold = rest?.match(/^[^가-힣A-Za-z0-9]*\*\*(.+?)\*\*/)?.[1];
+    const named = (bold || rest?.split(/\s*(?::|：|\s[-–—]\s|\||\()/)[0] || '').replace(/\*|`|[“”"']/g, '').split(/\s*(?::|：|\s[-–—]\s)/)[0].replace(/\([^)]*\)?/g, '').replace(/^[^가-힣A-Za-z0-9]+/, '').trim();
+    const e = known.find(x => l.includes(x.r)), ok = named.length >= 2 && named.length <= 22 && !NOTE.test(named) && !GROUP.test(named) && !SAID.test(named) && !/[,·/]|\d원/.test(named) && (bold || /[:：(]|\s[-–—]\s/.test(rest || ''));
+    if (e && (!rest || !ok || bare(named).includes(e.r) || e.r.includes(root(named)))) { now = put(e.n, e, l); free = false; }
+    else if (rest && ok && !head) { now = put(named, undefined, l); free = true; }
+    else if (/^\s*#/.test(flat)) now = null;
+    else if (now && !SAID.test(l.slice(0, 1))) { now.price ||= each(l); now.cheap ||= CHEAP.test(l); }
+  }
+  return out;
+}
+export const isList = (text, n) => n >= 3 && !DAY.test(text) && text.split('\n').filter(x => TIME.test(bare(x).replace(/^#+/, ''))).length < 2;
 export function readPlan(text, { places, eats, others }) {
   const names = [...places.flatMap(p => p.as.map(n => ({ n, p }))), ...eats.map(e => ({ n: e.r, e })), ...others.map(n => ({ n, o: n }))].sort((a, b) => b.n.length - a.n.length), out = [], seen = new Set(); let day = 1;
   for (const raw of text.slice(0, 12000).split('\n')) {
@@ -207,7 +227,7 @@ export function readPlan(text, { places, eats, others }) {
       else if (x.e) { if (had) { had.price ||= each(part); had.cheap ||= CHEAP.test(near); } else out.push({ t: 'meal', key, day, n: x.e.n, e: x.e, kind: kindOf(x.e.n), price: each(part), cheap: CHEAP.test(near) }); }
       else if (!had) out.push({ t: 'none', key, day, n: x.o });
     });
-    if (!ate && MEAL.test(line) && !/^#/.test(line)) { const n = raw.replace(/\([^)]*\)|[*#_`|]|^\s*[-\d.]+\s*/g, ' ').replace(/\s+/g, ' ').trim().replace(/\s*:\s*/, ' ').slice(0, 32), key = 'm' + day + n; if (n && !seen.has(key)) { seen.add(key); out.push({ t: 'meal', key, day, n, kind: kindOf(line), price: each(line), cheap: CHEAP.test(line) }); } }
+    if (!ate && MEAL.test(line) && !/^#/.test(line) && (TIME.test(line) || !SAID.test(line))) { const n = raw.replace(/\([^)]*\)|[*#_`|]|^\s*[-\d.]+\s*/g, ' ').replace(/\s+/g, ' ').trim().replace(/\s*:\s*/, ' ').slice(0, 32), key = 'm' + day + n; if (n && !seen.has(key)) { seen.add(key); out.push({ t: 'meal', key, day, n, kind: kindOf(line), price: each(line), cheap: CHEAP.test(line) }); } }
   }
   return out;
 }
@@ -222,7 +242,9 @@ export function dayPlan(items, { month, who, tune = 1, purse = 1 }) {
     return { ...x, w: [] };
   });
 }
-export function askBack(items) {
+// 식당 목록에서 빠진 값을 되묻는 말. 돌아온 답을 다시 붙여 넣으면 readList가 읽을 수 있는 모양으로 달라고 한다.
+export const askList = (items, line, with1 = '부모님과') => [`${with1} 갈 식당을 고르고 있어. 아래 식당의 1인 가격을 알려 줘. 모르는 건 모른다고 써 줘.`, ...items.filter(x => !x.price).map(x => `- ${x.n}`), '', `한 줄에 한 곳씩 "- 식당 이름: 대표 메뉴 1인 가격, 값을 확인한 날, 출처" 모양으로 써 줘. 1인 ${won(line)}원보다 싼 곳이 있으면 맨 위에 적어 줘. 예약이 되는지, 의자 자리가 있는지도 아는 만큼 적어 줘.`].join('\n');
+export function askBack(items, with1 = '부모님과') {
   const up = items.filter(x => x.t === 'walk' && !x.climb).map(x => x.p.name), none = items.filter(x => x.t === 'none').map(x => x.n), won0 = items.filter(x => x.t === 'meal' && !x.price).map(x => x.n);
-  return { up, none, won: won0, text: ['이 일정을 부모님과 가려고 해. 아래를 채워서 다시 알려 줘. 모르는 건 모른다고 써 줘.', up.length + none.length && `- ${[...up, ...none].join(', ')}: 걷는 거리, 계단과 오르막, 중간에 앉을 곳과 화장실`, won0.length && `- ${won0.join(', ')}: 1인 가격, 예약이 되는지, 의자 자리가 있는지`, '- 많이 걷는 곳 바로 다음에는 기다리지 않고 앉을 수 있는 식사를 넣어 줘.'].filter(Boolean).join('\n') };
+  return { up, none, won: won0, text: [`이 일정을 ${with1} 가려고 해. 아래를 채워서 다시 알려 줘. 모르는 건 모른다고 써 줘.`, up.length + none.length && `- ${[...up, ...none].join(', ')}: 걷는 거리, 계단과 오르막, 중간에 앉을 곳과 화장실`, won0.length && `- ${won0.join(', ')}: 1인 가격, 예약이 되는지, 의자 자리가 있는지`, '- 많이 걷는 곳 바로 다음에는 기다리지 않고 앉을 수 있는 식사를 넣어 줘.'].filter(Boolean).join('\n') };
 }

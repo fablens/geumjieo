@@ -1,5 +1,5 @@
 import { loadInto } from './load.mjs';
-import { atHome, between, lineOf, table2, walk, suggest, scene, plan, reason, tipOf, quieter, meal, mealWhy, verdict, GOOD, PRICE, place, stairAt, minutes, won, WORDS, WHO, isWho, say, QUIZ, typeOf, LEG, leg, score, josa, esc, pack, unpack, readPlan, dayPlan, askBack } from './core.mjs';
+import { atHome, between, lineOf, table2, walk, suggest, scene, plan, reason, tipOf, quieter, meal, mealWhy, verdict, GOOD, PRICE, place, stairAt, minutes, won, WORDS, WHO, isWho, say, QUIZ, typeOf, LEG, leg, score, josa, esc, pack, unpack, readPlan, readList, isList, askList, dayPlan, askBack } from './core.mjs';
 const $ = i => document.getElementById(i), root = document.documentElement.dataset.root;
 const store = { get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* 저장이 막힌 브라우저에서도 화면은 그대로 쓴다 */ } } };
 const copy = async (text, note) => { try { await navigator.clipboard.writeText(text); note.textContent = '복사했어요. 가족 단톡방에 붙여 넣으세요.'; } catch { note.textContent = '복사가 막혀 있어요. 아래 글을 길게 눌러 복사하세요.'; const p = document.createElement('p'); p.className = 'raw'; p.textContent = text; note.after(p); } };
@@ -300,9 +300,23 @@ if ($('board')) {
 
 if ($('plan')) {
   const SAMPLE = '1일차\n오전: 성산일출봉에 올라 바다 풍경을 봅니다.\n점심: 우진해장국에서 고사리육개장\n오후: 우도 산책\n저녁: 흑돼지구이 식당 (1인 35,000원)\n\n2일차\n오전: 해운대 해변 산책\n점심: 금수복국 해운대본점\n오후: 감천문화마을 골목 구경\n저녁: 자갈치시장의 가성비 좋은 회 식당';
-  let data = null, items = [], got = []; const who = () => $('who').value, t = store.get('trip'); if (isWho(t?.who)) $('who').value = t.who;
+  let data = null, items = [], got = [], list = false; const who = () => $('who').value, t = store.get('trip'); if (isWho(t?.who)) $('who').value = t.who;
   const load = async () => data ||= await loadInto(root + 'plan.json', { box: $('pnote'), retry: () => read(), isEmpty: d => !d.places?.length });
+  const mate = w => /부모님/.test(WHO[w].name) ? '부모님과' : josa(WHO[w].name, '과', '와');
+  const jump = () => { $('psum').focus({ preventScroll: true }); $('day').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); };
+  // 식당 목록을 붙여 넣었을 때. 순위를 매기지 않고 적힌 차례대로 두고, 값이 있는지부터 보여 준다.
+  const drawList = focus => {
+    const w = who(), c = WHO[w], p = Number((store.get('purse') || {})[w]) || 1, line = lineOf(w, p), has = items.filter(x => x.price), ok = has.filter(x => x.price < line), none = items.length - has.length;
+    got = items; $('day').hidden = $('lack').hidden = false; $('psum').textContent = has.length ? `식당 ${items.length}곳 가운데 값을 아는 곳은 ${has.length}곳이에요` : `식당 ${items.length}곳 모두 값이 없어요`;
+    $('pdiff').textContent = has.length ? `우리 집 기준은 1인 ${won(line)}원이에요. ${ok.length ? `그보다 낮은 곳은 ${ok.slice(0, 3).map(x => x.n).join(', ')}${ok.length > 3 ? ` 등 ${ok.length}곳` : ''}이에요.`.replace(/([가-힣])이에요\.$/, (_, a) => josa(a, '이에요', '예요') + '.') : '값을 아는 곳 중에 그보다 낮은 곳은 아직 없어요.'}` : 'AI가 이름만 주고 값은 적지 않았어요. 아래 말을 보내면 값을 받아 올 수 있어요.';
+    $('trip').className = 'words trip pick'; $('trip').innerHTML = items.map((x, i) => { const d = x.price - line; return `<li><div><span class="say">${esc(x.n)}</span><p${x.cheap && !x.price ? ' class="do"' : ''}>${!x.price ? x.cheap ? '싸다고만 적혀 있고 얼마인지는 없어요.' : '값이 없어요.' : !d ? '우리 집 기준과 같은 값이에요.' : `우리 집 기준보다 ${won(Math.abs(d))}원 ${d < 0 ? '아래' : '위'}예요.`}${x.e ? ` <a href="${esc(x.e.l)}">AI가 ${x.e.c}번 추천</a>` : ''}</p></div><label class="won">1인 (원)<input type="number" min="0" step="1000" inputmode="numeric" data-i="${i}" value="${x.price || ''}" placeholder="모름" aria-label="${esc(x.n)} 1인 가격 (원)"></label></li>`; }).join('');
+    if (none) $('pdiff').insertAdjacentHTML('beforeend', ' <a href="#lack">빠진 값 되묻기</a>');
+    $('lsum').textContent = none ? `값이 없는 ${none}곳, AI에게 다시 물어보세요` : '모든 식당의 값을 알아요'; $('lwhy').textContent = none ? `아래 말을 보내고, 받은 답을 위 칸에 다시 붙여 넣으면 ${c.name} 기준으로 바로 다시 읽어요. 가기 전에는 식당에 전화로 한 번 더 확인하세요.` : '가기 전에는 식당에 전화로 한 번 더 확인하세요.';
+    $('ask').textContent = askList(items, line, mate(w)); $('ask').hidden = $('askcopy').hidden = !none; $('psend').textContent = '식당 후보 보내기';
+    if (focus) jump();
+  };
   const draw = focus => {
+    if (list) return drawList(focus); $('trip').className = 'words trip'; $('psend').textContent = '서약서 보내기';
     const w = who(), c = WHO[w], month = Number(($('date').value || '2027-02-07').slice(5, 7)) - 1, p = Number((store.get('purse') || {})[w]) || 1;
     got = dayPlan(items, { month, who: w, tune: tuneOf(w), purse: p }); const n = got.reduce((a, x) => a + x.w.length, 0), hard = got.filter(x => x.t === 'walk').sort((a, b) => b.w.length - a.w.length)[0], q = hard?.w.length ? quieter(hard.p, data.places, { month, who: w, rests: [], tune: tuneOf(w) }) : null, easy = q?.near && q.list.find(x => !got.some(g => g.p?.id === x.p.id));
     $('day').hidden = false; $('psum').textContent = n ? `${c.name}, ${new Set(got.map(x => x.day)).size > 1 ? '이 일정에서' : '하루에'} ${n}마디` : '조용한 일정이에요';
@@ -311,16 +325,17 @@ if ($('plan')) {
       if (x.t === 'walk') return `<li>${head}<a class="say" href="${root}place/${x.p.id}/?with=${w}">${esc(x.p.name)}</a>${cnt}<p>${qs || '조용할 것 같은 길이에요.'}</p><p>갔다 오면 ${won(x.p.meters)}m, 오르막 ${x.p.up}m예요. <a href="${esc(x.p.link)}">AI가 ${x.p.answers}번 추천한 곳</a></p>${x.climb || x.p.up < 25 ? '' : '<p class="do">일정에는 오르막 얘기가 없어요.</p>'}</li>`;
       if (x.t === 'none') return `<li>${head}<span class="say">${esc(x.n)}</span><p>아직 길을 재지 않은 곳이라 예보하지 않았어요. 아래 되묻는 말에 넣어 뒀어요.</p></li>`;
       return `<li>${head}<span class="say">${esc(x.n)}</span>${cnt}<p>${qs || (x.price ? '밥상 앞은 조용할 것 같아요.' : '값을 넣으면 예보할 수 있어요.')}</p>${x.cheap && !x.price ? '<p class="do">일정에 싸다고만 적혀 있고 얼마인지는 없어요.</p>' : ''}${x.m.tired >= 4 ? `<p>앞에서 이미 ${x.m.tired}마디가 나온 뒤예요. 10분만 기다려도 한마디 더 나와요.</p>` : ''}${x.e ? `<p><a href="${esc(x.e.l)}">AI가 ${x.e.c}번 추천한 집</a></p>` : ''}<label class="won">1인 가격 (원)<input type="number" min="0" step="1000" inputmode="numeric" data-i="${i}" value="${x.price || ''}" placeholder="일정에 값이 없어요"></label></li>`; }).join('');
-    const k = askBack(items), m = k.up.length + k.won.length + k.none.length; $('lack').hidden = false; $('lsum').textContent = m ? `이 일정에 빠진 것이 ${m}가지예요` : '계단과 밥값이 다 적힌 일정이에요';
+    const k = askBack(items, mate(w)), m = k.up.length + k.won.length + k.none.length; $('lack').hidden = false; $('lsum').textContent = m ? `이 일정에 빠진 것이 ${m}가지예요` : '계단과 밥값이 다 적힌 일정이에요';
     $('lwhy').textContent = [k.up.length + k.none.length && `길 안내가 없는 곳 ${k.up.length + k.none.length}군데`, k.won.length && `값이 없는 식사 ${k.won.length}번`].filter(Boolean).join(', ') + (m ? '이에요. 아래 말을 AI에게 그대로 보내 보세요.' : ''); $('ask').textContent = k.text; $('ask').hidden = $('askcopy').hidden = !m;
-    if (focus) { $('psum').focus({ preventScroll: true }); $('day').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); }
+    if (focus) jump();
   };
-  const read = async () => { const v = $('plan').value.trim(); $('pnote').textContent = ''; if (!v) { $('pnote').textContent = '먼저 AI가 준 일정을 붙여 넣어 주세요.'; $('plan').focus(); return; } if (!await load()) return; items = readPlan(v, data); if (!items.length) { $('day').hidden = $('lack').hidden = true; $('pnote').textContent = '아는 장소나 식사를 찾지 못했어요. 장소 이름과 "점심", "저녁" 같은 말이 들어 있는지 봐 주세요.'; return; } $('pnote').textContent = ''; draw(true); };
+  const read = async () => { const v = $('plan').value.trim(); $('pnote').textContent = ''; if (!v) { $('pnote').textContent = '먼저 AI가 준 일정이나 식당 목록을 붙여 넣어 주세요.'; $('plan').focus(); return; } if (!await load()) return; items = readList(v, data); list = isList(v, items.length); if (!list) items = readPlan(v, data); if (!items.length) { $('day').hidden = $('lack').hidden = true; $('pnote').textContent = '아는 장소나 식사를 찾지 못했어요. 장소 이름과 "점심", "저녁" 같은 말이 들어 있는지 봐 주세요.'; return; } $('pnote').textContent = ''; draw(true); };
   $('read').addEventListener('click', read); $('sample').addEventListener('click', () => { $('plan').value = SAMPLE; read(); });
+  if ($('real')) $('real').addEventListener('click', async () => { if (!await load()) return; if (!data.sample) { $('pnote').textContent = '이번 주에는 보여 드릴 답이 없어요.'; return; } $('plan').value = data.sample.text; await read(); $('pnote').innerHTML = `${esc(data.sample.ai)} 답변이에요. <a href="${esc(data.sample.link)}">GenRank.com에서 질문 보기</a>`; });
   $('who').addEventListener('change', () => { store.set('trip', { ...store.get('trip'), who: who() }); if (items.length) draw(); }); $('date').addEventListener('change', () => { if (items.length) draw(); });
   $('trip').addEventListener('change', e => { const i = e.target.dataset.i; if (i === undefined) return; items[i].price = Math.max(0, Number(e.target.value) || 0); draw(); $('trip').querySelector(`[data-i="${i}"]`).focus(); });
-  $('askcopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('ask').textContent); $('ok').textContent = '복사했어요. 일정을 짜 준 AI에게 붙여 넣으세요.'; } catch { $('ok').textContent = '복사가 막혀 있어요. 위 글을 길게 눌러 복사하세요.'; } });
-  $('psend').addEventListener('click', () => { const w = [...new Set(got.flatMap(x => x.w))].slice(0, 8); share('여행 서약서', '여행 가기 전에 지장 찍어 줘.', link('sign/', { v: 2, c: who(), f: [], n: '우리 여행', d: $('date').value, w: w.length ? w : ['far'], r: [], a: '', k: '' }), $('ok')); });
+  $('askcopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('ask').textContent); $('ok').textContent = '복사했어요. 답을 준 AI에게 붙여 넣으세요.'; } catch { $('ok').textContent = '복사가 막혀 있어요. 위 글을 길게 눌러 복사하세요.'; } });
+  $('psend').addEventListener('click', () => { if (list) return share('식당 후보', `${mate(who())} 갈 식당 후보예요. 어디가 좋아요?\n${items.slice(0, 15).map((x, i) => `${i + 1}. ${x.n}${x.price ? ` (1인 ${won(x.price)}원)` : ''}`).join('\n')}`, location.href.split(/[?#]/)[0], $('ok')); const w = [...new Set(got.flatMap(x => x.w))].slice(0, 8); share('여행 서약서', '여행 가기 전에 지장 찍어 줘.', link('sign/', { v: 2, c: who(), f: [], n: '우리 여행', d: $('date').value, w: w.length ? w : ['far'], r: [], a: '', k: '' }), $('ok')); });
 }
 
 // 안 될 때 화면을 직접 겪어 보는 자리. 다른 화면과 같은 loadInto를 쓰고, 받는 함수만 바꿔 넣는다.

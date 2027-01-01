@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFile } from 'node:fs/promises';
-import { walk, round, suggest, quieter, score, typeOf, WHO, QUIZ, pack, unpack, josa, meal, verdict, readPlan, dayPlan, askBack, bare, atHome, between, lineOf } from '../src/core.mjs';
+import { walk, round, suggest, quieter, score, typeOf, WHO, QUIZ, pack, unpack, josa, meal, verdict, readPlan, dayPlan, askBack, bare, atHome, between, lineOf, readList, isList, askList } from '../src/core.mjs';
 const P = JSON.parse(await readFile('data/places.json', 'utf8')).map(p => ({ ...round(p), models: 5 })), s = P.find(p => p.id === 'seongsan');
 test('무릎이 안 좋으면 예보가 줄지 않는다', () => { for (const p of P) assert.ok(walk(p, { month: 3, who: 'knee' }).length >= walk(p, { month: 3, who: 'fast' }).length, p.id); });
 test('권한 쉬는 곳은 예보를 늘리지 않는다', () => { for (const p of P) for (const who in WHO) { const o = { month: 3, who }; assert.ok(walk(p, { ...o, rests: suggest(p, o) }).length <= walk(p, o).length, p.id); } });
@@ -33,3 +33,7 @@ test('싸다고만 하고 값이 없는 식사를 알아본다', () => { const [
 test('우리 집 기준으로 고른 값에서 바로 한마디가 나온다', () => { for (const who in WHO) if (!WHO[who].skip?.includes('cost')) for (let v = 5000; v <= 70000; v += 500) { const p = v / lineOf(who); if (p >= .4 && p <= 4) { assert.equal(lineOf(who, p), v); assert.ok(meal({ price: v }, who, p).includes('cost'), `${who} ${v}`); assert.ok(!meal({ price: v - 500 }, who, p).includes('cost')); } } });
 test('이름 앞에 적힌 싸다는 말도 읽는다', () => { const e = [{ n: '우진해장국', r: '우진해장국' }]; assert.ok(readPlan('점심: 가성비 좋은 우진해장국', { places: [], eats: e, others: [] })[0].cheap); });
 test('도시별 식사 예보는 그 도시의 값을 쓴다', async () => { const [a, b] = await Promise.all(['busan', 'jeju'].map(t => readFile(`docs/meal/${t}/index.html`, 'utf8'))), m = h => h.match(/id="many" data-town="([^"]*)"/)[1]; assert.equal(m(a), '부산에서 '); assert.equal(m(b), '제주에서 '); });
+const LIST = '강릉에서 가 볼 곳이에요.\n\n**해산물**\n- **경포동해횟집**: 대게와 모둠회가 대표예요.\n  - 가격: 모둠회 2인 60,000원\n- **해운대암소갈비집** - 가성비가 좋아요.\n- **선호 메뉴**: 알려 주세요.\n\n1. 벌집 (장칼국수 9,000원)\n\n원하시는 식당을 더 좁혀 드릴게요.';
+test('식당 목록은 모르는 식당도 읽고 다음 줄의 값도 찾는다', () => { const r = readList(LIST, D); assert.deepEqual(r.map(x => [x.n, x.price, x.cheap]), [['경포동해횟집', 30000, false], ['해운대암소갈비집', 0, true], ['벌집', 9000, false]]); assert.ok(isList(LIST, r.length)); assert.ok(!isList('1일차\n점심: 벌집\n저녁: 횟집', 3)); });
+test('되물은 답을 다시 붙여 넣으면 값이 채워진다', () => { const q = askList(readList(LIST, D), 15000); assert.ok(q.includes('- 해운대암소갈비집') && !q.includes('- 벌집')); const r = readList('- 해운대암소갈비집: 생갈비 1인 49,000원, 2026-12 확인\n- 벌집: 모름\n| 식당 | 값 |\n|---|---|\n| 동화가든 | 15,000원 |', D); assert.deepEqual(r.map(x => x.price), [49000, 0, 15000]); });
+test('안내 문장은 식사로 세지 않는다', () => assert.deepEqual(readPlan('1일차\n점심: 백반집\n원하시면 식당을 더 좁혀 드릴게요.\n맛집은 방문 전에 확인하세요.', D).map(x => x.n), ['점심 백반집']));
